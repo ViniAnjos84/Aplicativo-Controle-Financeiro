@@ -411,3 +411,13 @@
 .history-description [data-bulk-choice][hidden]{display:none!important}
 .history-description input{width:19px;height:19px;margin:0;accent-color:#a9364c;cursor:pointer}
 @media(max-width:700px){.history-description{width:100%;white-space:normal}.history-description [data-bulk-choice]{min-width:44px;min-height:44px}.history-head .history-actions [data-bulk-toggle]{flex-shrink:0}}
+
+/* P10: paleta das legendas sem atributos style inline. */
+.csp-cor-0{background:#8489ff}
+.csp-cor-1{background:#48d7ad}
+.csp-cor-2{background:#ffb45d}
+.csp-cor-3{background:#ff8195}
+.csp-cor-4{background:#7bc2ff}
+.csp-cor-5{background:#c69eff}
+.csp-cor-6{background:#d5cf76}
+.csp-texto-muted{color:var(--muted)}
