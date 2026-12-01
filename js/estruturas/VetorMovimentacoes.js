@@ -97,7 +97,3 @@ class VetorMovimentacoes {
     }
 }
 
-// Permite importar a classe no Node.js sem afetar o navegador.
-if (typeof module !== 'undefined' && module.exports) {
-    module.exports = VetorMovimentacoes;
-}
