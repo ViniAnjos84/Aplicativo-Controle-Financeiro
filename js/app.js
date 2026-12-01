@@ -13,6 +13,7 @@ const form = document.getElementById('login-form'), aviso = document.getElementB
 const anoEl = document.getElementById('ano'), categoriaEl = document.getElementById('categoria');
 
 let vetorMovimentacoes = new VetorMovimentacoes();
+let listaMovimentacoes = new ListaEncadeada();
 
 let dados = [], cliente = null;
 
@@ -92,6 +93,7 @@ document.getElementById('first-password-form').addEventListener('submit', async 
 document.getElementById('first-password-logout').addEventListener('click', async () => {
     await cliente.auth.signOut();
     vetorMovimentacoes.limpar();
+    listaMovimentacoes.limpar();
     dados = [];
     mostrarLogin();
 });
@@ -127,12 +129,28 @@ function atualizar() {
     const filtrados = filtrarIntervalo(dados, anoEl.value, document.getElementById('inicio').value, document.getElementById('fim').value).filter(m => (opcaoSelecionada('categoria', normalizar(m.categoria || 'Sem categoria'))) && filtrarExtras(m, '')),
     resumo = calcularResumo(filtrados);
     for (const chave of ['entradas', 'saidas', 'credito', 'investimentos']) document.getElementById(chave).textContent = moeda(resumo[chave]);
-    const historico = filtrarPendentes(filtrados, '');
-    document.getElementById('contagem').textContent = `${historico.length} ${historico.length===1?'registro':'registros'}`;
-    document.getElementById('movimentacoes').innerHTML = historico.length ? historico.map(m => {
-        const tipo = normalizar(m.tipo_movimentacao) === 'entrada' ? 'entrada': 'saida';
-        return `<tr><td data-label="Descrição">${escapar(m.descricao||"Sem descrição")} ${avisoRegistro(m)}</td><td data-label="Categoria">${escapar(m.categoria)}</td><td data-label="Pagamento">${escapar(m.forma_pagamento||'—')}</td><td data-label="Data">${dataBR(m.data)}</td><td data-label="Tipo"><span class="type ${tipo}">${tipo==='entrada'?'Entrada':'Saída'}</span></td><td data-label="Valor" class="right"><span class="money ${tipo}">${tipo==='entrada'?'+':'−'} ${moeda(m.valor)}</span></td><td data-label="Ações">${acoesRegistro(m)}</td></tr>`
-    }).join(''): '<tr><td colspan="7" class="empty">Nenhuma movimentação encontrada para o período selecionado.</td></tr>';
+    const ano = anoEl.value;
+    const inicio = document.getElementById('inicio').value;
+    const fim = document.getElementById('fim').value;
+    const apenasPendentes = document.querySelector('[data-warning][data-prefix=""]')?.getAttribute('aria-pressed') === 'true';
+
+    const historico = listaMovimentacoes.filtrar(m =>
+        m.data.slice(0, 4) === String(ano) &&
+        m.data.slice(5, 7) >= inicio &&
+        m.data.slice(5, 7) <= fim &&
+        opcaoSelecionada('categoria', normalizar(m.categoria || 'Sem categoria')) &&
+        filtrarExtras(m, '') &&
+        (!apenasPendentes || camposPendentes(m).length > 0)
+    );
+
+    let html = '';
+    historico.percorrer(m => {
+        const tipo = normalizar(m.tipo_movimentacao) === 'entrada' ? 'entrada' : 'saida';
+        html += `<tr><td data-label="Descrição">${escapar(m.descricao||"Sem descrição")} ${avisoRegistro(m)}</td><td data-label="Categoria">${escapar(m.categoria)}</td><td data-label="Pagamento">${escapar(m.forma_pagamento||'—')}</td><td data-label="Data">${dataBR(m.data)}</td><td data-label="Tipo"><span class="type ${tipo}">${tipo==='entrada'?'Entrada':'Saída'}</span></td><td data-label="Valor" class="right"><span class="money ${tipo}">${tipo==='entrada'?'+':'−'} ${moeda(m.valor)}</span></td><td data-label="Ações">${acoesRegistro(m)}</td></tr>`;
+    });
+
+    document.getElementById('contagem').textContent = `${historico.quantidade} ${historico.quantidade === 1 ? 'registro' : 'registros'}`;
+    document.getElementById('movimentacoes').innerHTML = html || '<tr><td colspan="7" class="empty">Nenhuma movimentação encontrada para o período selecionado.</td></tr>';
     renderizarGrafico(filtrados);
     renderizarFluxoMensal(dados.filter(m => opcaoSelecionada('categoria', normalizar(m.categoria || 'Sem categoria')) && filtrarExtras(m, '')), anoEl.value, document.getElementById('inicio').value, document.getElementById('fim').value);
     renderizarPagamentos(filtrados);
@@ -152,6 +170,8 @@ async function carregarPainel(usuario) {
     document.getElementById('invest-user-email').textContent = usuario.email || '';
     vetorMovimentacoes = await buscarMovimentacoes(cliente);
     dados = vetorMovimentacoes.paraArray();
+    listaMovimentacoes.carregarVetor(vetorMovimentacoes);
+    listaMovimentacoes.exibir();
     await carregarPagamentos();
     configurarAnos();
     atualizar();
@@ -187,6 +207,7 @@ async function iniciar() {
         }
         if (evento === 'SIGNED_OUT') {
             vetorMovimentacoes.limpar();
+            listaMovimentacoes.limpar();
             dados = [];
             pagamentosPersonalizados = [];
             ocultarMfa();
@@ -247,6 +268,7 @@ form.addEventListener('submit', async e => {
 document.getElementById('logout-button').addEventListener('click', async () => {
     if (cliente) await cliente.auth.signOut();
     vetorMovimentacoes.limpar();
+    listaMovimentacoes.limpar();
     dados = [];
     ocultarMfa();
     mostrarLogin()
@@ -362,6 +384,8 @@ document.getElementById('delete-cancel').onclick = () => document.getElementById
 async function recarregar() {
     vetorMovimentacoes = await buscarMovimentacoes(cliente);
     dados = vetorMovimentacoes.paraArray();
+    listaMovimentacoes.carregarVetor(vetorMovimentacoes);
+    listaMovimentacoes.exibir();
     configurarCategorias();
     configurarFiltrosExtras();
     atualizar()
