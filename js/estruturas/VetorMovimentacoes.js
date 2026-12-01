@@ -16,16 +16,6 @@ class VetorMovimentacoes {
         return this.quantidade;
     }
 
-    // Acessa um elemento pelo índice.
-    buscarPorIndice(indice) {
-        if (!Number.isInteger(indice) ||
-            indice < 0 || indice >= this.quantidade) {
-            return null;
-        }
-
-        return this.elementos[indice];
-    }
-
     // Busca uma movimentação pelo ID.
     buscarPorId(id) {
         for (let i = 0; i < this.quantidade; i++) {
@@ -70,19 +60,6 @@ class VetorMovimentacoes {
         }
 
         return false;
-    }
-
-    // Cria um vetor com os elementos que atendem à condição.
-    filtrar(condicao) {
-        const resultado = new VetorMovimentacoes();
-
-        for (let i = 0; i < this.quantidade; i++) {
-            if (condicao(this.elementos[i])) {
-                resultado.adicionar(this.elementos[i]);
-            }
-        }
-
-        return resultado;
     }
 
     // Esvazia o vetor.
