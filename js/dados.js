@@ -14,5 +14,6 @@ async function buscarMovimentacoes(cliente) {
     }
     if (data.length < tamanho) break;
   }
+  registros.exibir();
   return registros;
 }
