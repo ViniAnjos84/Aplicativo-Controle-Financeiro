@@ -91,6 +91,23 @@ class VetorMovimentacoes {
         this.quantidade = 0;
     }
 
+    // Exibe os primeiros elementos sem modificar o vetor.
+    exibir(limite = 10) {
+        console.clear();
+
+        const quantidadeExibida = Math.min(limite, this.quantidade);
+        const registros = [];
+
+        for (let i = 0; i < quantidadeExibida; i++) {
+            registros[i] = this.elementos[i];
+        }
+
+        console.log('VETOR DE MOVIMENTAÇÕES');
+        console.log('Total de elementos:', this.quantidade);
+        console.log('Exibindo:', quantidadeExibida);
+        console.table(registros);
+    }
+
     // Retorna uma cópia do array de elementos.
     paraArray() {
         const resultado = [];
