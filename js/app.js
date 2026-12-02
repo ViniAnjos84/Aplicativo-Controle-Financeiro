@@ -14,6 +14,7 @@ const anoEl = document.getElementById('ano'), categoriaEl = document.getElementB
 
 let vetorMovimentacoes = new VetorMovimentacoes();
 let listaMovimentacoes = new ListaEncadeada();
+let historico = new ListaEncadeada();
 
 let dados = [], cliente = null;
 
@@ -94,6 +95,7 @@ document.getElementById('first-password-logout').addEventListener('click', async
     await cliente.auth.signOut();
     vetorMovimentacoes.limpar();
     listaMovimentacoes.limpar();
+    historico.limpar();
     dados = [];
     mostrarLogin();
 });
@@ -134,7 +136,7 @@ function atualizar() {
     const fim = document.getElementById('fim').value;
     const apenasPendentes = document.querySelector('[data-warning][data-prefix=""]')?.getAttribute('aria-pressed') === 'true';
 
-    const historico = listaMovimentacoes.filtrar(m =>
+    historico = listaMovimentacoes.filtrar(m =>
         m.data.slice(0, 4) === String(ano) &&
         m.data.slice(5, 7) >= inicio &&
         m.data.slice(5, 7) <= fim &&
@@ -208,6 +210,7 @@ async function iniciar() {
         if (evento === 'SIGNED_OUT') {
             vetorMovimentacoes.limpar();
             listaMovimentacoes.limpar();
+            historico.limpar();
             dados = [];
             pagamentosPersonalizados = [];
             ocultarMfa();
@@ -269,6 +272,7 @@ document.getElementById('logout-button').addEventListener('click', async () => {
     if (cliente) await cliente.auth.signOut();
     vetorMovimentacoes.limpar();
     listaMovimentacoes.limpar();
+    historico.limpar();
     dados = [];
     ocultarMfa();
     mostrarLogin()
