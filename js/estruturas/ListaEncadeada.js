@@ -51,6 +51,34 @@ class ListaEncadeada {
         return resultado;
     }
 
+    ordenar(campo = 'data', direcao = 'desc') {
+        if (!['valor', 'data', 'descricao'].includes(campo) ||
+            !['asc', 'desc'].includes(direcao)) {
+            throw new Error('Ordenação inválida.');
+        }
+
+        const comparar = (a, b) => {
+            let resultado;
+
+            if (campo === 'valor') {
+                resultado = Number(a.valor) - Number(b.valor);
+            } else {
+                resultado = String(a[campo] ?? '').localeCompare(
+                    String(b[campo] ?? ''), 'pt-BR'
+                );
+            }
+
+            return direcao === 'asc' ? resultado : -resultado;
+        };
+
+        this.inicio = MergeSort.ordenar(this.inicio, comparar);
+        this.fim = this.inicio;
+
+        while (this.fim !== null && this.fim.proximo !== null) {
+            this.fim = this.fim.proximo;
+        }
+    }
+
     percorrer(funcao) {
         let atual = this.inicio;
 
