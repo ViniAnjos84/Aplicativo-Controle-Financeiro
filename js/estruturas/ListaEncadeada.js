@@ -61,16 +61,21 @@ class ListaEncadeada {
     }
 
     exibir(limite = 10) {
-        const registros = [];
         let atual = this.inicio;
+        let quantidadeExibida = 0;
+        let representacao = 'INÍCIO';
 
-        while (atual !== null && registros.length < limite) {
-            registros.push(atual.movimentacao);
+        while (atual !== null && quantidadeExibida < limite) {
+            representacao += ' → [' + atual.movimentacao.id + ']';
             atual = atual.proximo;
+            quantidadeExibida++;
         }
+
+        representacao += atual === null ? ' → null' : ' → ...';
 
         console.log('LISTA ENCADEADA DE MOVIMENTAÇÕES');
         console.log('Total de nós:', this.quantidade);
-        console.table(registros);
+        console.log('Exibindo:', quantidadeExibida);
+        console.log(representacao);
     }
 }
