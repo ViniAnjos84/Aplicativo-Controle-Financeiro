@@ -15,6 +15,23 @@ const anoEl = document.getElementById('ano'), categoriaEl = document.getElementB
 let vetorMovimentacoes = new VetorMovimentacoes();
 let listaMovimentacoes = new ListaEncadeada();
 let historico = new ListaEncadeada();
+let campoOrdenacao = 'data';
+let direcaoOrdenacao = 'desc';
+
+const dialogOrdenacao = document.getElementById('ordenacao-dialog');
+document.getElementById('ordenar-movimentacoes').addEventListener('click', () => {
+    document.getElementById('ordenacao-campo').value = campoOrdenacao;
+    document.getElementById('ordenacao-direcao').value = direcaoOrdenacao;
+    dialogOrdenacao.showModal();
+});
+document.getElementById('ordenacao-cancelar').addEventListener('click', () => dialogOrdenacao.close());
+document.getElementById('ordenacao-form').addEventListener('submit', evento => {
+    evento.preventDefault();
+    campoOrdenacao = document.getElementById('ordenacao-campo').value;
+    direcaoOrdenacao = document.getElementById('ordenacao-direcao').value;
+    atualizar();
+    dialogOrdenacao.close();
+});
 
 let dados = [], cliente = null;
 
@@ -144,6 +161,8 @@ function atualizar() {
         filtrarExtras(m, '') &&
         (!apenasPendentes || camposPendentes(m).length > 0)
     );
+
+    historico.ordenar(campoOrdenacao, direcaoOrdenacao);
 
     let html = '';
     historico.percorrer(m => {
