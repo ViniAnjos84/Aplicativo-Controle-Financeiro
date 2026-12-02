@@ -57,6 +57,7 @@ class ListaEncadeada {
             throw new Error('Ordenação inválida.');
         }
 
+        // Define a comparação conforme o campo e a direção escolhidos.
         const comparar = (a, b) => {
             let resultado;
 
@@ -71,7 +72,10 @@ class ListaEncadeada {
             return direcao === 'asc' ? resultado : -resultado;
         };
 
-        this.inicio = MergeSort.ordenar(this.inicio, comparar);
+        // Envia o primeiro nó e a quantidade ao algoritmo e recebe o novo início.
+        this.inicio = MergeSort.ordenar(this.inicio, this.quantidade, comparar);
+
+        // Atualiza o último nó após a ordenação. A quantidade não muda.
         this.fim = this.inicio;
 
         while (this.fim !== null && this.fim.proximo !== null) {
