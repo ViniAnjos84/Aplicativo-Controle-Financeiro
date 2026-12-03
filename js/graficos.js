@@ -1,4 +1,4 @@
-function renderizarGrafico(dados){const grupos=agruparCategorias(dados),total=grupos.reduce((s,[,v])=>s+v,0),cores=['#8489ff','#48d7ad','#ffb45d','#ff8195','#7bc2ff','#c69eff','#d5cf76'];document.getElementById('total-gastos').textContent=moeda(total);let pos=0;const faixas=grupos.map(([,v],i)=>{const ini=pos;pos+=v/total*100;return `${cores[i%cores.length]} ${ini}% ${pos}%`});document.getElementById('donut').style.background=faixas.length?`conic-gradient(${faixas.join(',')})`:'#303b4c';document.getElementById('legenda').innerHTML=grupos.length?grupos.map(([nome,valor],i)=>`<div class="legend-item"><span class="legend-swatch" style="background:${cores[i%cores.length]}"></span><span class="legend-name">${escapar(nome)}</span><span class="legend-value">${moeda(valor)}</span><span class="legend-pct">${Math.round(valor/total*100)}%</span></div>`).join(''):'<span style="color:var(--muted)">Nenhuma saída neste período.</span>'}
+function renderizarGrafico(dados){const grupos=agruparCategorias(dados),total=grupos.reduce((s,[,v])=>s+v,0),cores=['#8489ff','#48d7ad','#ffb45d','#ff8195','#7bc2ff','#c69eff','#d5cf76'];document.getElementById('total-gastos').textContent=moeda(total);let pos=0;const faixas=grupos.map(([,v],i)=>{const ini=pos;pos+=v/total*100;return `${cores[i%cores.length]} ${ini}% ${pos}%`});document.getElementById('donut').style.background=faixas.length?`conic-gradient(${faixas.join(',')})`:'#303b4c';document.getElementById('legenda').innerHTML=grupos.length?grupos.map(([nome,valor],i)=>`<div class="legend-item"><span class="legend-swatch csp-cor-${i%cores.length}"></span><span class="legend-name">${escapar(nome)}</span><span class="legend-value">${moeda(valor)}</span><span class="legend-pct">${Math.round(valor/total*100)}%</span></div>`).join(''):'<span class="csp-texto-muted">Nenhuma saída neste período.</span>'}
 
 function renderizarFluxoMensal(registros,anoSelecionado,fim){
  const ano=Number(anoSelecionado),ultimo=Number(fim);
@@ -41,7 +41,7 @@ function renderizarBarrasResumo(registros){
  const series=[...grupos.values()].map((grupo,j)=>({nome:grupo.nome,cor:cores[j%cores.length],valores:serieTemporal(grupo.registros,datasPagamentos,diario)}));
  desenharGraficoInterativo('resumo-pagamentos-barras',datasPagamentos,series,diario);
  document.getElementById('resumo-pagamentos-tag').textContent=diario?'Diário':'Mensal';
- document.getElementById('resumo-pagamentos-legenda').innerHTML=series.map(serie=>'<span class="time-legend-item"><i style="background:'+serie.cor+'"></i>'+escapar(serie.nome)+'</span>').join('');
+ document.getElementById('resumo-pagamentos-legenda').innerHTML=series.map((serie,i)=>'<span class="time-legend-item"><i class="csp-cor-'+(i%cores.length)+'"></i>'+escapar(serie.nome)+'</span>').join('');
 }
 
 
