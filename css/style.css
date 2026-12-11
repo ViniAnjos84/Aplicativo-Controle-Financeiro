@@ -441,7 +441,7 @@
 .saldo-tabela td,.saldo-tabela th{padding:10px 6px;white-space:normal}
 .saldo-tabela input{width:100%;min-width:75px}
 .saldo-acoes button{font-size:12px;padding:6px 9px;margin:2px}
-.fluxo-cor.saldo-inicial{background:#eab308}
+.fluxo-cor.saldo-inicial{background:#86EFAC}
 #fluxo-saldo-legenda[hidden]{display:none}
 @media(max-width:480px){.saldo-tabela td,.saldo-tabela th{font-size:12px;padding:8px 4px}.saldo-acoes button{padding:7px 5px}}
 
