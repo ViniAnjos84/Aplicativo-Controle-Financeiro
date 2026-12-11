@@ -441,6 +441,15 @@
 .saldo-tabela td,.saldo-tabela th{padding:10px 6px;white-space:normal}
 .saldo-tabela input{width:100%;min-width:75px}
 .saldo-acoes button{font-size:12px;padding:6px 9px;margin:2px}
-.fluxo-cor.saldo-inicial{background:#7bc2ff}
+.fluxo-cor.saldo-inicial{background:#eab308}
 #fluxo-saldo-legenda[hidden]{display:none}
 @media(max-width:480px){.saldo-tabela td,.saldo-tabela th{font-size:12px;padding:8px 4px}.saldo-acoes button{padding:7px 5px}}
+
+/* Botões de saldo no padrão das configurações existentes. */
+#saldo-gerenciar,.saldo-acoes button,.saldo-ano-controles button{border:1px solid #6065a8;border-radius:8px;background:#262b51;color:#e3e5ff;padding:9px 13px;font:inherit;font-size:12px;cursor:pointer}
+.saldo-acoes button{padding:7px 10px}
+.saldo-acoes .saldo-excluir{border-color:#784454;background:#3a222e;color:#ffc1cb}
+.saldo-acoes .saldo-cancelar,.saldo-ano-controles button{border-color:#354052;background:#263044;color:#e5ebf5}
+.saldo-acoes .saldo-salvar{background:#7278ee;border-color:#7278ee;color:#101620;font-weight:700}
+#saldo-gerenciar:disabled,.saldo-acoes button:disabled,.saldo-ano-controles button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:480px){.saldo-acoes button{padding:7px 5px}}
