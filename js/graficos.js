@@ -1,6 +1,8 @@
 function renderizarGrafico(dados){const grupos=agruparCategorias(dados),total=grupos.reduce((s,[,v])=>s+v,0),cores=['#8489ff','#48d7ad','#ffb45d','#ff8195','#7bc2ff','#c69eff','#d5cf76'];document.getElementById('total-gastos').textContent=moeda(total);let pos=0;const faixas=grupos.map(([,v],i)=>{const ini=pos;pos+=v/total*100;return `${cores[i%cores.length]} ${ini}% ${pos}%`});document.getElementById('donut').style.background=faixas.length?`conic-gradient(${faixas.join(',')})`:'#303b4c';document.getElementById('legenda').innerHTML=grupos.length?grupos.map(([nome,valor],i)=>`<div class="legend-item"><span class="legend-swatch csp-cor-${i%cores.length}"></span><span class="legend-name">${escapar(nome)}</span><span class="legend-value">${moeda(valor)}</span><span class="legend-pct">${Math.round(valor/total*100)}%</span></div>`).join(''):'<span class="csp-texto-muted">Nenhuma saída neste período.</span>'}
 
-function renderizarFluxoMensal(registros,anoSelecionado,fim){
+let geracaoFluxoSaldo=0;
+async function renderizarFluxoMensal(registros,anoSelecionado,fim){
+ const pedido=++geracaoFluxoSaldo;
  const ano=Number(anoSelecionado),ultimo=Number(fim);
  if(!Number.isInteger(ano)||!Number.isInteger(ultimo)||ultimo<1||ultimo>12)return;
  const meses=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -14,7 +16,20 @@ function renderizarFluxoMensal(registros,anoSelecionado,fim){
   saidas.push(itens.filter(r=>normalizar(r.tipo_movimentacao)==='saida'&&normalizar(r.forma_pagamento)!=='credito').reduce((v,r)=>v+Number(r.valor||0),0));
  }
  const rotulo=chave=>meses[Number(chave.slice(5,7))-1]+'/'+chave.slice(0,4);
- desenharGraficoInterativo('fluxo-grafico',datas,[{nome:'Entradas',cor:'#45d6a1',valores:entradas},{nome:'Saídas',cor:'#ff7384',valores:saidas}],false);
+ const series=[{nome:'Entradas',cor:'#45d6a1',valores:entradas},{nome:'Saídas',cor:'#ff7384',valores:saidas}];
+ const legenda=document.getElementById('fluxo-saldo-legenda');legenda.hidden=true;
+ desenharGraficoInterativo('fluxo-grafico',datas,series,false);
+ if(usuarioSaldo&&preferenciasSaldo.considerar_saldo_inicial_graficos){
+  const geracao=geracaoSaldo;
+  try{
+   const registrosSaldo=await consultarMesesSaldo(datas.map(k=>k+'-01'));
+   if(pedido!==geracaoFluxoSaldo||geracao!==geracaoSaldo)return;
+   const saldos=datas.map(k=>registrosSaldo.find(r=>r.mes_referencia===k+'-01')?.saldo_inicial??null);
+   desenharGraficoInterativo('fluxo-grafico',datas,series,false,undefined,saldos);
+   legenda.hidden=false;
+  }catch(e){if(pedido===geracaoFluxoSaldo&&geracao===geracaoSaldo)document.getElementById('fluxo-subtitulo').textContent='Não foi possível consultar os saldos iniciais.';return;}
+ }
+ if(pedido!==geracaoFluxoSaldo)return;
  document.getElementById('fluxo-subtitulo').textContent='Comparativo de '+rotulo(datas[0])+' a '+rotulo(datas[4])+' · conforme filtros selecionados';
 }
 
@@ -52,10 +67,10 @@ function limitarDatasGrafico(datas,diario){
  const hoje=new Date(),mes=hoje.getFullYear()+'-'+String(hoje.getMonth()+1).padStart(2,'0');
  return datas[0].slice(0,7)===mes?datas.slice(0,Math.max(10,hoje.getDate())):datas;
 }
-function desenharGraficoInterativo(id,datas,series,diario,nomesMeses){
+function desenharGraficoInterativo(id,datas,series,diario,nomesMeses,saldos){
  const host=document.getElementById(id),W=760,H=260,L=74,R=18,T=18,B=44,iw=W-L-R,ih=H-T-B;
  const passo=iw/Math.max(1,datas.length),quant=Math.max(1,series.length);
- const valores=series.flatMap(s=>s.valores.map(Number)),max=Math.max(0,...valores);
+ const valores=series.flatMap(s=>s.valores.map(Number)),max=Math.max(0,...valores,...(saldos?series[0].valores.map((v,j)=>Number(v)+Number(saldos[j]??0)):[]));
  const ordem=Math.pow(10,Math.floor(Math.log10(Math.max(1,max/4))));
  const intervalo=[1,2,2.5,5,10].map(n=>n*ordem).find(n=>n>=max/4)||10*ordem;
  const teto=Math.max(intervalo,Math.ceil(max/intervalo)*intervalo),y=v=>T+ih-v/teto*ih;
@@ -65,7 +80,11 @@ function desenharGraficoInterativo(id,datas,series,diario,nomesMeses){
   const centro=L+(j+.5)*passo,rotulo=nomesMeses?nomesMeses[Number(k.slice(5,7))-1]:diario?k.slice(8):k.slice(5)+'/'+k.slice(2,4);
   return series.map((serie,z)=>{
    const v=Number(serie.valores[j]||0),x=centro-grupo/2+z*largura;
-   return '<rect class="grafico-interativo-barra" data-data="'+k+'" data-valor="'+v+'" data-serie="'+escapar(serie.nome)+'" tabindex="0" role="button" aria-label="'+escapar(serie.nome)+' '+k+': '+moeda(v)+'" x="'+x+'" y="'+y(v)+'" width="'+Math.max(2,largura-1)+'" height="'+Math.max(0,v/teto*ih)+'" rx="3" fill="'+serie.cor+'"></rect>';
+   const saldo=saldos?Number(saldos[j]??0):0;
+   const detalhe=saldos?'Entradas: '+moeda(series[0].valores[j])+' · Saldo inicial: '+(saldos[j]===null?'Não informado':moeda(saldo))+' · Total de recursos: '+moeda(Number(series[0].valores[j])+saldo)+' · Saídas: '+moeda(series[1].valores[j]):'';
+   const extra=saldos?' data-detalhe="'+escapar(detalhe)+'"':'';
+   const segmento=z===0&&saldo>0?'<rect class="grafico-interativo-barra" data-data="'+k+'" data-serie="Saldo inicial" data-valor="'+saldo+'"'+extra+' tabindex="0" role="button" aria-label="Saldo inicial '+moeda(saldo)+'" x="'+x+'" y="'+y(v+saldo)+'" width="'+Math.max(2,largura-1)+'" height="'+(saldo/teto*ih)+'" fill="#7bc2ff"></rect>':'';
+   return '<rect class="grafico-interativo-barra"'+extra+' data-data="'+k+'" data-valor="'+v+'" data-serie="'+escapar(serie.nome)+'" tabindex="0" role="button" aria-label="'+escapar(serie.nome)+' '+k+': '+moeda(v)+'" x="'+x+'" y="'+y(v)+'" width="'+Math.max(2,largura-1)+'" height="'+Math.max(0,v/teto*ih)+'" rx="3" fill="'+serie.cor+'"></rect>'+segmento;
   }).join('')+'<text x="'+centro+'" y="'+(H-13)+'" text-anchor="middle" fill="#aeb9c9" font-size="11">'+rotulo+'</text>';
  }).join('');
  host.innerHTML='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Gráfico de barras por período">'+linhas+barras+'</svg>';
@@ -96,7 +115,7 @@ function mostrarPopupGrafico(host,barra){
  if(!barra)return;
  const popup=host.parentElement.querySelector('.grafico-interativo-popup'),chave=barra.dataset.data;
  const data=chave.length===10?dataBR(chave):chave.slice(5,7)+'/'+chave.slice(0,4);
- popup.textContent=barra.dataset.serie+' · '+data+' · '+moeda(Number(barra.dataset.valor));
+ popup.textContent=barra.dataset.detalhe||barra.dataset.serie+' · '+data+' · '+moeda(Number(barra.dataset.valor));
  popup.hidden=false;
  const area=host.parentElement.getBoundingClientRect(),rect=barra.getBoundingClientRect();
  const centro=rect.left+rect.width/2-area.left,limite=Math.max(70,area.width-70);
