@@ -86,7 +86,7 @@ function desenharGraficoInterativo(id,datas,series,diario,nomesMeses,saldos){
    const empilhada=z===0&&saldo>0,alturaTotal=v+saldo;
    const gradiente='saldo-fluxo-'+j;
    const limite=empilhada?100*saldo/alturaTotal:0;
-   const definicao=empilhada?'<defs><linearGradient id="'+gradiente+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#eab308"/><stop offset="'+limite+'%" stop-color="#eab308"/><stop offset="'+limite+'%" stop-color="'+serie.cor+'"/><stop offset="100%" stop-color="'+serie.cor+'"/></linearGradient></defs>':'';
+   const definicao=empilhada?'<defs><linearGradient id="'+gradiente+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#86EFAC"/><stop offset="'+limite+'%" stop-color="#86EFAC"/><stop offset="'+limite+'%" stop-color="'+serie.cor+'"/><stop offset="100%" stop-color="'+serie.cor+'"/></linearGradient></defs>':'';
    const altura=empilhada?alturaTotal:v;
    const preenchimento=empilhada?'url(#'+gradiente+')':serie.cor;
    return definicao+'<rect class="grafico-interativo-barra"'+extra+' data-data="'+k+'" data-valor="'+v+'" data-serie="'+escapar(serie.nome)+'" tabindex="0" role="button" aria-label="'+escapar(serie.nome)+' '+k+': '+moeda(v)+'" x="'+x+'" y="'+y(altura)+'" width="'+Math.max(2,largura-1)+'" height="'+Math.max(0,altura/teto*ih)+'" rx="3" fill="'+preenchimento+'"></rect>';
