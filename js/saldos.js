@@ -126,13 +126,16 @@ async function responderSaldoInicial(ignorar){
  finally{if(geracao===geracaoSaldo)bloquearModalSaldo(false);}
 }
 function botaoSaldo(texto,acao){const b=document.createElement('button');b.type='button';b.textContent=texto;b.className=texto==='Excluir'?'saldo-excluir':texto==='Salvar'?'saldo-salvar':texto==='Cancelar'?'saldo-cancelar':'';b.addEventListener('click',acao);return b;}
-function renderizarGestaoSaldo(){
+function renderizarGestaoSaldo(estado='pronto'){
  const corpo=saldoEl('saldo-lista');corpo.replaceChildren();
  for(let i=0;i<12;i++){
   const mes=String(anoGestao).padStart(4,'0')+'-'+String(i+1).padStart(2,'0')+'-01',reg=linhasSaldo.find(r=>r.mes_referencia===mes),valor=reg?.saldo_inicial;
   const tr=document.createElement('tr'),nome=tr.insertCell(),cel=tr.insertCell(),acoes=tr.insertCell();
   nome.textContent=nomesMesSaldo[i];acoes.className='saldo-acoes';
-  if(edicaoSaldo===mes){
+  if(estado!=='pronto'){
+   cel.textContent='—';
+   const b=botaoSaldo('Adicionar',()=>{});b.disabled=true;acoes.append(b);
+  }else if(edicaoSaldo===mes){
    const input=document.createElement('input');input.type='text';input.inputMode='decimal';input.placeholder='R$ 0,00';input.value=valor==null?'':String(valor).replace('.',',');input.setAttribute('aria-label','Saldo de '+nomesMesSaldo[i]);cel.append(input);
    acoes.append(botaoSaldo('Salvar',()=>alterarGestaoSaldo(mes,input)),botaoSaldo('Cancelar',()=>{edicaoSaldo=null;renderizarGestaoSaldo();}));input.focus();
   }else{
@@ -146,12 +149,12 @@ function renderizarGestaoSaldo(){
 async function carregarGestaoSaldo(ano){
  if(!Number.isInteger(ano)||ano<1||ano>9999||ocupadoModalSaldo)return;
  const geracao=geracaoSaldo,consulta=++consultaGestao;
- anoGestao=ano;saldoEl('saldo-ano').value=ano;linhasSaldo=[];edicaoSaldo=null;saldoEl('saldo-lista').replaceChildren();saldoEl('saldo-gestao-erro').textContent='Carregando…';
+ anoGestao=ano;saldoEl('saldo-ano').value=ano;linhasSaldo=[];edicaoSaldo=null;renderizarGestaoSaldo('carregando');saldoEl('saldo-gestao-erro').textContent='Carregando…';
  try{
   const dados=await consultarSaldosMensais(ano);
   if(geracao!==geracaoSaldo||consulta!==consultaGestao||!modalGestaoSaldo.open)return;
   linhasSaldo=dados;renderizarGestaoSaldo();saldoEl('saldo-gestao-erro').textContent='';
- }catch(e){if(geracao===geracaoSaldo&&consulta===consultaGestao)saldoEl('saldo-gestao-erro').textContent='Não foi possível consultar os saldos. Selecione o ano novamente.';}
+ }catch(e){if(geracao===geracaoSaldo&&consulta===consultaGestao&&modalGestaoSaldo.open){renderizarGestaoSaldo('erro');saldoEl('saldo-gestao-erro').textContent='Não foi possível consultar os saldos. Selecione o ano novamente.';}}
 }
 async function alterarGestaoSaldo(mes,input){
  if(ocupadoModalSaldo)return;
