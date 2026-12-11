@@ -453,3 +453,8 @@
 .saldo-acoes .saldo-salvar{background:#7278ee;border-color:#7278ee;color:#101620;font-weight:700}
 #saldo-gerenciar:disabled,.saldo-acoes button:disabled,.saldo-ano-controles button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:480px){.saldo-acoes button{padding:7px 5px}}
+
+.saldo-erro-dialog{border-color:#784454}
+.saldo-erro-dialog h2,.saldo-erro-dialog #saldo-valor-erro-msg{color:#ff8195}
+.saldo-erro-dialog #saldo-valor-erro-msg{line-height:1.6}
+.saldo-erro-dialog .modal-actions button:last-child{background:#3a222e;border-color:#784454;color:#ffc1cb}
