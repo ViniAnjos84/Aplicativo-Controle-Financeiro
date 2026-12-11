@@ -432,3 +432,15 @@
 .saldo-switch span{position:absolute;top:4px;left:4px;width:18px;height:18px;background:white;border-radius:50%;pointer-events:none}
 .saldo-switch input:checked+span{transform:translateX(22px)}
 .saldo-setting button{flex-shrink:0}
+
+.saldo-gestao-dialog{width:min(680px,calc(100% - 24px));max-height:90dvh;overflow:auto}
+.saldo-ano-controles{display:flex;align-items:center;justify-content:center;gap:12px;margin:16px 0}
+.saldo-ano-controles input{width:100px}
+.saldo-tabela{overflow:auto;max-height:55dvh}
+.saldo-tabela table{width:100%;min-width:0}
+.saldo-tabela td,.saldo-tabela th{padding:10px 6px;white-space:normal}
+.saldo-tabela input{width:100%;min-width:75px}
+.saldo-acoes button{font-size:12px;padding:6px 9px;margin:2px}
+.fluxo-cor.saldo-inicial{background:#7bc2ff}
+#fluxo-saldo-legenda[hidden]{display:none}
+@media(max-width:480px){.saldo-tabela td,.saldo-tabela th{font-size:12px;padding:8px 4px}.saldo-acoes button{padding:7px 5px}}
