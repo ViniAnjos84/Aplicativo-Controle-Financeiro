@@ -421,3 +421,14 @@
 .csp-cor-5{background:#c69eff}
 .csp-cor-6{background:#d5cf76}
 .csp-texto-muted{color:var(--muted)}
+
+/* Preferências de saldo mensal */
+.saldo-setting{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-top:1px solid #354157}
+.saldo-setting p{font-size:12px;margin:5px 0 0;color:var(--muted)}
+.saldo-switch{position:relative;display:inline-flex;flex:0 0 48px;width:48px;height:26px}
+.saldo-switch input{appearance:none;width:48px;height:26px;margin:0;border-radius:20px;background:#354157;cursor:pointer;border:1px solid #65748b}
+.saldo-switch input:checked{background:#8489ff}
+.saldo-switch input:disabled{opacity:.55;cursor:not-allowed}
+.saldo-switch span{position:absolute;top:4px;left:4px;width:18px;height:18px;background:white;border-radius:50%;pointer-events:none}
+.saldo-switch input:checked+span{transform:translateX(22px)}
+.saldo-setting button{flex-shrink:0}
