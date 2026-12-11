@@ -4,7 +4,7 @@ const loginScreen=document.getElementById('login-screen'), dashboard=document.ge
 const form=document.getElementById('login-form'), aviso=document.getElementById('login-error');
 const anoEl=document.getElementById('ano'),categoriaEl=document.getElementById('categoria');
 let dados=[], cliente=null;
-function mostrarLogin(){cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
+function mostrarLogin(){limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
 async function prosseguirAposMfa(usuario){
  const {data,error}=await cliente.auth.getUser();
  if(error)throw error;
@@ -83,7 +83,7 @@ function atualizar(){const filtrados=filtrarIntervalo(dados,anoEl.value,document
  const historico=filtrarPendentes(filtrados,'');document.getElementById('contagem').textContent=`${historico.length} ${historico.length===1?'registro':'registros'}`;
  historicoResumo=historico;paginaHistorico=1;renderizarHistoricoResumo();
  renderizarGrafico(filtrados);renderizarBarrasResumo(filtrados);renderizarFluxoMensal(dados.filter(m=>opcaoSelecionada('categoria',normalizar(m.categoria||'Sem categoria'))&&filtrarExtras(m,'')),anoEl.value,document.getElementById('fim').value);renderizarPagamentos(filtrados);atualizarCredito(dados);atualizarInvestimentos(dados)}
-async function carregarPainel(usuario){document.getElementById('user-email').textContent=usuario.email||'';document.getElementById('credit-user-email').textContent=usuario.email||'';document.getElementById('invest-user-email').textContent=usuario.email||'';dados=await buscarMovimentacoes(cliente);await carregarPagamentos();await carregarFontes();await atualizarBackupMfa();configurarAnos();atualizar();mostrarPainel()}
+async function carregarPainel(usuario){document.getElementById('user-email').textContent=usuario.email||'';document.getElementById('credit-user-email').textContent=usuario.email||'';document.getElementById('invest-user-email').textContent=usuario.email||'';dados=await buscarMovimentacoes(cliente);await carregarPagamentos();await carregarFontes();await atualizarBackupMfa();await carregarPreferenciasSaldo(usuario);configurarAnos();atualizar();mostrarPainel();await solicitarSaldoAtual()}
 // A sessão criada pelo link de recuperação não deve abrir o painel nem iniciar o MFA.
 const chaveRecuperacao='controle-financeiro:recuperacao';
 let recuperandoSenha=/(?:[?#&])type=recovery(?:[&#]|$)/.test(location.href)||sessionStorage.getItem(chaveRecuperacao)==='1';

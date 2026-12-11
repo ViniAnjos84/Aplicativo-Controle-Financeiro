@@ -421,3 +421,40 @@
 .csp-cor-5{background:#c69eff}
 .csp-cor-6{background:#d5cf76}
 .csp-texto-muted{color:var(--muted)}
+
+/* Preferências de saldo mensal */
+.saldo-setting{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-top:1px solid #354157}
+.saldo-setting p{font-size:12px;margin:5px 0 0;color:var(--muted)}
+.saldo-switch{position:relative;display:inline-flex;flex:0 0 48px;width:48px;height:26px}
+.saldo-switch input{appearance:none;width:48px;height:26px;margin:0;border-radius:20px;background:#354157;cursor:pointer;border:1px solid #65748b}
+.saldo-switch input:checked{background:#8489ff}
+.saldo-switch input:disabled{opacity:.55;cursor:not-allowed}
+.saldo-switch span{position:absolute;top:4px;left:4px;width:18px;height:18px;background:white;border-radius:50%;pointer-events:none}
+.saldo-switch input:checked+span{transform:translateX(22px)}
+.saldo-setting button{flex-shrink:0}
+
+.saldo-gestao-dialog{width:min(680px,calc(100% - 24px));max-height:90dvh;overflow:auto}
+.saldo-ano-controles{display:flex;align-items:center;justify-content:center;gap:12px;margin:16px 0}
+.saldo-ano-controles input{width:100px}
+.saldo-tabela{overflow:auto;max-height:55dvh}
+.saldo-tabela table{width:100%;min-width:0}
+.saldo-tabela td,.saldo-tabela th{padding:10px 6px;white-space:normal}
+.saldo-tabela input{width:100%;min-width:75px}
+.saldo-acoes button{font-size:12px;padding:6px 9px;margin:2px}
+.fluxo-cor.saldo-inicial{background:#86EFAC}
+#fluxo-saldo-legenda[hidden]{display:none}
+@media(max-width:480px){.saldo-tabela td,.saldo-tabela th{font-size:12px;padding:8px 4px}.saldo-acoes button{padding:7px 5px}}
+
+/* Botões de saldo no padrão das configurações existentes. */
+#saldo-gerenciar,.saldo-acoes button,.saldo-ano-controles button{border:1px solid #6065a8;border-radius:8px;background:#262b51;color:#e3e5ff;padding:9px 13px;font:inherit;font-size:12px;cursor:pointer}
+.saldo-acoes button{padding:7px 10px}
+.saldo-acoes .saldo-excluir{border-color:#784454;background:#3a222e;color:#ffc1cb}
+.saldo-acoes .saldo-cancelar,.saldo-ano-controles button{border-color:#354052;background:#263044;color:#e5ebf5}
+.saldo-acoes .saldo-salvar{background:#7278ee;border-color:#7278ee;color:#101620;font-weight:700}
+#saldo-gerenciar:disabled,.saldo-acoes button:disabled,.saldo-ano-controles button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:480px){.saldo-acoes button{padding:7px 5px}}
+
+.saldo-erro-dialog{border-color:#784454}
+.saldo-erro-dialog h2,.saldo-erro-dialog #saldo-valor-erro-msg{color:#ff8195}
+.saldo-erro-dialog #saldo-valor-erro-msg{line-height:1.6}
+.saldo-erro-dialog .modal-actions button:last-child{background:#3a222e;border-color:#784454;color:#ffc1cb}
