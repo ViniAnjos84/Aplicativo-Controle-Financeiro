@@ -81,8 +81,8 @@ function desenharGraficoInterativo(id,datas,series,diario,nomesMeses,saldos){
   return series.map((serie,z)=>{
    const v=Number(serie.valores[j]||0),x=centro-grupo/2+z*largura;
    const saldo=saldos?Number(saldos[j]??0):0;
-   const detalhe=saldos?'Entradas: '+moeda(series[0].valores[j])+' · Saldo inicial: '+(saldos[j]===null?'Não informado':moeda(saldo))+' · Total de recursos: '+moeda(Number(series[0].valores[j])+saldo)+' · Saídas: '+moeda(series[1].valores[j]):'';
-   const extra=saldos?' data-detalhe="'+escapar(detalhe)+'"':'';
+   const detalhe=saldos&&z===0&&saldos[j]!=null?'Entradas: '+moeda(v)+' · Saldo inicial: '+moeda(saldo):'';
+   const extra=detalhe?' data-detalhe="'+escapar(detalhe)+'"':'';
    const empilhada=z===0&&saldo>0,alturaTotal=v+saldo;
    const gradiente='saldo-fluxo-'+j;
    const limite=empilhada?100*saldo/alturaTotal:0;
