@@ -487,3 +487,14 @@
   .donut{flex:0 0 auto}
   .legend{flex:0 0 auto;width:100%;max-width:100%}
 }
+
+/* Filtro exclusivo de séries e históricos adicionais. */
+#c-historico-conteudo,#i-historico-conteudo{margin-top:14px}
+.payment-chart-filter{margin-top:15px;max-width:100%;width:fit-content;min-width:min(100%,240px);border:1px solid #354052;border-radius:8px;background:#101721}
+.payment-chart-filter summary{padding:10px 13px;cursor:pointer;color:#e3e5ff;overflow-wrap:anywhere}
+.payment-chart-options{display:grid;gap:8px;padding:10px 13px;border-top:1px solid #354052;max-height:240px;overflow:auto}
+.payment-chart-options label{display:flex;align-items:center;gap:8px;cursor:pointer;overflow-wrap:anywhere}
+.payment-chart-options input{accent-color:#8489ff;flex-shrink:0}
+.payment-chart-options i{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.plano-icone svg{vertical-align:middle}
+@media(max-width:700px){.payment-chart-filter{width:100%}}

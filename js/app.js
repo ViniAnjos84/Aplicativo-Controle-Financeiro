@@ -4,7 +4,7 @@ const loginScreen=document.getElementById('login-screen'), dashboard=document.ge
 const form=document.getElementById('login-form'), aviso=document.getElementById('login-error');
 const anoEl=document.getElementById('ano'),categoriaEl=document.getElementById('categoria');
 let dados=[], cliente=null;
-function mostrarLogin(){limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
+function mostrarLogin(){limparFiltroGraficoPagamentos();limparHistoricosExtras();limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
 async function prosseguirAposMfa(usuario){
  const {data,error}=await cliente.auth.getUser();
  if(error)throw error;
@@ -78,6 +78,39 @@ document.getElementById('historico-toggle').addEventListener('click',()=>{
 });
 document.getElementById('historico-mais').addEventListener('click',()=>{paginaHistorico++;renderizarHistoricoResumo()});
 document.getElementById('historico-quantidade').addEventListener('change',e=>{historicoPorPagina=Number(e.target.value);paginaHistorico=1;renderizarHistoricoResumo()});
+
+/* Históricos independentes de crédito e investimentos. */
+const historicosExtras=new Map();
+for(const prefixo of ['c','i']){
+ const toggle=document.getElementById(prefixo+'-historico-toggle'),conteudo=document.getElementById(prefixo+'-historico-conteudo'),mais=document.getElementById(prefixo+'-historico-mais'),quantidade=document.getElementById(prefixo+'-historico-quantidade'),corpo=document.getElementById(prefixo+'-movimentacoes');
+ const estado={registros:[],pagina:1,quantidade:20,render:null,toggle,conteudo,mais,corpo};
+ historicosExtras.set(prefixo,estado);
+ toggle.addEventListener('click',()=>{
+  const aberto=toggle.getAttribute('aria-expanded')!=='true';
+  toggle.setAttribute('aria-expanded',String(aberto));toggle.querySelector('span').textContent=aberto?'Ocultar histórico':'Mostrar histórico';conteudo.hidden=!aberto;
+  if(!aberto&&toggle.closest('.table-panel').querySelector('[data-bulk-toggle]').getAttribute('aria-pressed')==='true')cancelarExclusaoLote();
+  renderizarHistoricoExtra(prefixo);
+ });
+ mais.addEventListener('click',()=>{estado.pagina++;renderizarHistoricoExtra(prefixo,true)});
+ quantidade.addEventListener('change',()=>{estado.quantidade=Number(quantidade.value);estado.pagina=1;renderizarHistoricoExtra(prefixo)});
+}
+function atualizarHistoricoExtra(prefixo,registros,render){
+ const estado=historicosExtras.get(prefixo);estado.registros=registros;estado.render=render;estado.pagina=1;renderizarHistoricoExtra(prefixo);
+}
+function renderizarHistoricoExtra(prefixo,preservar=false){
+ const e=historicosExtras.get(prefixo);
+ if(e.toggle.getAttribute('aria-expanded')!=='true'||!e.render){e.corpo.replaceChildren();e.mais.hidden=true;return}
+ const selecionados=new Set(preservar?[...e.corpo.querySelectorAll('[data-bulk-id]:checked')].map(x=>x.dataset.bulkId):[]);
+ const visiveis=e.registros.slice(0,e.pagina*e.quantidade);
+ e.render(visiveis);
+ for(const x of e.corpo.querySelectorAll('[data-bulk-id]'))x.checked=selecionados.has(x.dataset.bulkId);
+ const restantes=e.registros.length-visiveis.length;e.mais.hidden=restantes<=0;e.mais.textContent='Carregar mais '+Math.min(e.quantidade,restantes);
+ atualizarSelecaoLote(e.toggle.closest('.table-panel'));
+}
+function limparHistoricosExtras(){
+ for(const e of historicosExtras.values()){e.registros=[];e.render=null;e.pagina=1;e.toggle.setAttribute('aria-expanded','false');e.toggle.querySelector('span').textContent='Mostrar histórico';e.conteudo.hidden=true;e.corpo.replaceChildren();e.mais.hidden=true}
+}
+
 function atualizar(){const filtrados=filtrarIntervalo(dados,anoEl.value,document.getElementById('inicio').value,document.getElementById('fim').value).filter(m=>(opcaoSelecionada('categoria',normalizar(m.categoria||'Sem categoria')))&&filtrarExtras(m,'')),resumo=calcularResumo(filtrados);
  for(const chave of ['entradas','saidas','credito','investimentos'])document.getElementById(chave).textContent=moeda(resumo[chave]);
  const historico=filtrarPendentes(filtrados,'');document.getElementById('contagem').textContent=`${historico.length} ${historico.length===1?'registro':'registros'}`;
@@ -218,7 +251,7 @@ document.querySelectorAll('[data-add]').forEach(b=>b.addEventListener('click',()
 document.getElementById('entry-close').onclick=()=>modal.close();document.getElementById('entry-cancel').onclick=()=>modal.close();
 function atualizarSelecaoLote(painel){const ativo=painel.querySelector('[data-bulk-toggle]').getAttribute('aria-pressed')==='true';painel.querySelectorAll('[data-bulk-choice]').forEach(el=>{el.hidden=!ativo;if(!ativo)el.querySelector('input').checked=false});const n=painel.querySelectorAll('[data-bulk-id]:checked').length;const b=painel.querySelector('[data-bulk-confirm]');b.hidden=!ativo;b.disabled=!n||bulkBusy;b.textContent='Excluir registros selecionados ('+n+')';}
 function cancelarExclusaoLote(){bulkGeneration++;deletingIds=[];document.querySelectorAll('[data-bulk-toggle]').forEach(b=>{b.setAttribute('aria-pressed','false');atualizarSelecaoLote(b.closest('.table-panel'))});const d=document.getElementById('delete-dialog');if(d.open)d.close();}
-for(const b of document.querySelectorAll('[data-bulk-toggle]')){const painel=b.closest('.table-panel');b.onclick=()=>{if(bulkBusy)return;const ativo=b.getAttribute('aria-pressed')==='true';cancelarExclusaoLote();if(!ativo){b.setAttribute('aria-pressed','true');const toggle=painel.querySelector('#historico-toggle');if(toggle&&toggle.getAttribute('aria-expanded')!=='true')toggle.click();atualizarSelecaoLote(painel)}};painel.addEventListener('change',e=>{if(e.target.matches('[data-bulk-id]'))atualizarSelecaoLote(painel)});new MutationObserver(()=>atualizarSelecaoLote(painel)).observe(painel.querySelector('tbody'),{childList:true});painel.querySelector('[data-bulk-confirm]').onclick=()=>{if(bulkBusy)return;deletingIds=[...new Set([...painel.querySelectorAll('[data-bulk-id]:checked')].map(el=>el.dataset.bulkId))];if(!deletingIds.length)return;document.getElementById('delete-description').textContent='Excluir '+deletingIds.length+' movimentação(ões) selecionada(s)?';document.getElementById('delete-error').textContent='';document.getElementById('delete-dialog').showModal()}}
+for(const b of document.querySelectorAll('[data-bulk-toggle]')){const painel=b.closest('.table-panel');b.onclick=()=>{if(bulkBusy)return;const ativo=b.getAttribute('aria-pressed')==='true';cancelarExclusaoLote();if(!ativo){b.setAttribute('aria-pressed','true');const toggle=painel.querySelector('.history-toggle');if(toggle&&toggle.getAttribute('aria-expanded')!=='true')toggle.click();atualizarSelecaoLote(painel)}};painel.addEventListener('change',e=>{if(e.target.matches('[data-bulk-id]'))atualizarSelecaoLote(painel)});new MutationObserver(()=>atualizarSelecaoLote(painel)).observe(painel.querySelector('tbody'),{childList:true});painel.querySelector('[data-bulk-confirm]').onclick=()=>{if(bulkBusy)return;deletingIds=[...new Set([...painel.querySelectorAll('[data-bulk-id]:checked')].map(el=>el.dataset.bulkId))];if(!deletingIds.length)return;document.getElementById('delete-description').textContent='Excluir '+deletingIds.length+' movimentação(ões) selecionada(s)?';document.getElementById('delete-error').textContent='';document.getElementById('delete-dialog').showModal()}}
 document.addEventListener('click',e=>{const edit=e.target.closest('[data-edit]');if(edit)abrirFormulario(edit.dataset.edit)});
 document.getElementById('delete-cancel').onclick=()=>{deletingIds=[];document.getElementById('delete-dialog').close()};
 document.getElementById('delete-dialog').addEventListener('cancel',e=>{if(bulkBusy)e.preventDefault();else deletingIds=[]});

@@ -50,13 +50,7 @@ function renderizarBarrasResumo(registros){
  const datasGastos=limitarDatasGrafico(datas,diario);
  desenharGraficoInterativo('resumo-gastos-barras',datasGastos,[{nome:'Gastos',cor:'#ff7384',valores:serieTemporal(saidas,datasGastos,diario)}],diario);
  document.getElementById('resumo-gastos-tag').textContent=diario?'Diário':'Mensal';
- const grupos=new Map();for(const m of saidas){const nome=m.forma_pagamento||'Não informado',k=normalizar(nome);if(!grupos.has(k))grupos.set(k,{nome,registros:[]});grupos.get(k).registros.push(m)}
- const cores=['#8489ff','#48d7ad','#ffb45d','#ff8195','#7bc2ff','#c69eff','#d5cf76'];
- const datasPagamentos=limitarDatasGrafico(datas,diario);
- const series=[...grupos.values()].map((grupo,j)=>({nome:grupo.nome,cor:cores[j%cores.length],valores:serieTemporal(grupo.registros,datasPagamentos,diario)}));
- desenharGraficoInterativo('resumo-pagamentos-barras',datasPagamentos,series,diario);
- document.getElementById('resumo-pagamentos-tag').textContent=diario?'Diário':'Mensal';
- document.getElementById('resumo-pagamentos-legenda').innerHTML=series.map((serie,i)=>'<span class="time-legend-item"><i class="csp-cor-'+(i%cores.length)+'"></i>'+escapar(serie.nome)+'</span>').join('');
+ prepararGraficoPagamentos(saidas,limitarDatasGrafico(datas,diario),diario);
 }
 
 
@@ -163,3 +157,51 @@ document.querySelectorAll('[data-zoom-id]').forEach(controles=>{
  controles.querySelector('[data-zoom-mais]').addEventListener('click',()=>mudarZoomGrafico(id,.25));
  controles.querySelector('[data-zoom-reset]').addEventListener('click',()=>{zoomGraficos.set(id,1);mudarZoomGrafico(id,0)});
 });
+
+/* Seleção exclusiva do gráfico de pagamentos; null representa todas. */
+const coresGraficoPagamentos=['#8489ff','#48d7ad','#ffb45d','#ff8195','#7bc2ff','#c69eff','#d5cf76'];
+const coresPorPagamento=new Map();
+let selecaoGraficoPagamentos=null,seriesGraficoPagamentos=[],datasGraficoPagamentos=[],diarioGraficoPagamentos=false;
+const filtroGraficoPagamentos=document.getElementById('pagamentos-grafico-filtro'),opcoesGraficoPagamentos=document.getElementById('pagamentos-grafico-opcoes');
+function prepararGraficoPagamentos(saidas,datas,diario){
+ const grupos=new Map();
+ for(const m of saidas){const nome=m.forma_pagamento||'Não informado',k=normalizar(nome);if(!grupos.has(k))grupos.set(k,{nome,registros:[]});grupos.get(k).registros.push(m)}
+ for(const nome of nomesPagamentos()){const k=normalizar(nome);if(!grupos.has(k))grupos.set(k,{nome,registros:[]})}
+ datasGraficoPagamentos=datas;diarioGraficoPagamentos=diario;
+ seriesGraficoPagamentos=[...grupos].map(([chave,g])=>{if(!coresPorPagamento.has(chave))coresPorPagamento.set(chave,coresPorPagamento.size%coresGraficoPagamentos.length);const indice=coresPorPagamento.get(chave);return {chave,nome:g.nome,indice,cor:coresGraficoPagamentos[indice],valores:serieTemporal(g.registros,datas,diario)}});
+ if(selecaoGraficoPagamentos!==null)selecaoGraficoPagamentos=new Set([...selecaoGraficoPagamentos].filter(k=>grupos.has(k)));
+ renderizarFiltroGraficoPagamentos();
+}
+function renderizarFiltroGraficoPagamentos(){
+ const selecionadas=seriesGraficoPagamentos.filter(s=>selecaoGraficoPagamentos===null||selecaoGraficoPagamentos.has(s.chave));
+ const todas=selecionadas.length===seriesGraficoPagamentos.length;
+ opcoesGraficoPagamentos.replaceChildren();
+ function opcao(nome,checked,serie){
+  const label=document.createElement('label'),input=document.createElement('input'),texto=document.createElement('span');
+  input.type='checkbox';input.checked=checked;texto.textContent=nome;
+  if(serie){input.dataset.chave=serie.chave;const cor=document.createElement('i');cor.className='csp-cor-'+serie.indice;label.append(input,cor,texto)}else{input.dataset.todas='';input.indeterminate=selecionadas.length>0&&!todas;label.append(input,texto)}
+  opcoesGraficoPagamentos.append(label);
+ }
+ opcao('Selecionar todas',todas);
+ for(const serie of seriesGraficoPagamentos)opcao(serie.nome,selecionadas.includes(serie),serie);
+ filtroGraficoPagamentos.querySelector('summary').textContent=todas?'Todas as formas de pagamento':selecionadas.length===1?selecionadas[0].nome:selecionadas.length?selecionadas.length+' selecionadas':'Selecione as formas de pagamento';
+ const legenda=document.getElementById('resumo-pagamentos-legenda');legenda.replaceChildren();
+ for(const serie of selecionadas){const item=document.createElement('span'),cor=document.createElement('i');item.className='time-legend-item';cor.className='csp-cor-'+serie.indice;item.append(cor,document.createTextNode(serie.nome));legenda.append(item)}
+ const host=document.getElementById('resumo-pagamentos-barras'),vazio=!selecionadas.length;
+ document.getElementById('pagamentos-grafico-vazio').hidden=!vazio;
+ document.querySelector('[data-zoom-id="resumo-pagamentos-barras"]').hidden=vazio;
+ host.hidden=vazio;document.getElementById('resumo-pagamentos-tag').textContent=diarioGraficoPagamentos?'Diário':'Mensal';
+ if(vazio){host.replaceChildren();ocultarPopupGrafico(host)}else desenharGraficoInterativo(host.id,datasGraficoPagamentos,selecionadas,diarioGraficoPagamentos);
+}
+opcoesGraficoPagamentos.addEventListener('change',e=>{
+ if(!e.target.matches('input[type="checkbox"]'))return;
+ const chave=e.target.dataset.chave,todas=e.target.hasAttribute('data-todas');
+ selecaoGraficoPagamentos=todas?(e.target.checked?null:new Set()):new Set([...opcoesGraficoPagamentos.querySelectorAll('input[data-chave]:checked')].map(x=>x.dataset.chave));
+ if(selecaoGraficoPagamentos?.size===seriesGraficoPagamentos.length)selecaoGraficoPagamentos=null;
+ renderizarFiltroGraficoPagamentos();
+ const foco=[...opcoesGraficoPagamentos.querySelectorAll('input')].find(x=>todas?x.hasAttribute('data-todas'):x.dataset.chave===chave);foco?.focus();
+});
+document.addEventListener('click',e=>{if(!filtroGraficoPagamentos.contains(e.target))filtroGraficoPagamentos.open=false});
+function limparFiltroGraficoPagamentos(){
+ selecaoGraficoPagamentos=null;seriesGraficoPagamentos=[];datasGraficoPagamentos=[];coresPorPagamento.clear();filtroGraficoPagamentos.open=false;opcoesGraficoPagamentos.replaceChildren();document.getElementById('resumo-pagamentos-legenda').replaceChildren();const host=document.getElementById('resumo-pagamentos-barras');host.replaceChildren();ocultarPopupGrafico(host);
+}
