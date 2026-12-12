@@ -31,7 +31,7 @@ document.getElementById('first-password-form').addEventListener('submit',async e
  try{
   const {data:nivel,error:erroNivel}=await cliente.auth.mfa.getAuthenticatorAssuranceLevel();
   if(erroNivel)throw erroNivel;
-  if(nivel.currentLevel!=='aal2')throw new Error('Confirme seu Google Authenticator antes de trocar a senha.');
+  if(nivel.currentLevel!=='aal2')throw new Error('Confirme seu autenticador antes de trocar a senha.');
   const {error}=await cliente.auth.updateUser({password:senha});
   if(error)throw error;
   const {data,error:erroUsuario}=await cliente.auth.getUser();
@@ -142,7 +142,7 @@ async function prepararRecuperacao(){
   const escolha=document.getElementById('reset-factor-choice');
   const select=document.getElementById('reset-factor-select');
   escolha.hidden=verificados.length<2;
-  select.replaceChildren(...verificados.map((f,i)=>new Option(f.friendly_name||('Autenticador '+(i+1)),f.id)));
+  select.replaceChildren(...verificados.map((f,i)=>new Option(nomeAutenticador(f,i,verificados),f.id)));
   select.onchange=()=>{resetMfaFator=select.value;};
   formMfa.hidden=false;document.getElementById('reset-mfa-code').focus();
  }catch(err){msg.textContent=err.message||'Não foi possível preparar a recuperação.';formMfa.hidden=false;document.getElementById('reset-mfa-submit').disabled=true}
@@ -204,7 +204,7 @@ document.getElementById('reset-form').addEventListener('submit',async e=>{
   if(error)throw error;
   await cliente.auth.signOut();
   encerrarRecuperacao();mostrarLogin();
-  aviso.textContent='Senha alterada com sucesso. Entre novamente e confirme seu Google Authenticator.';
+  aviso.textContent='Senha alterada com sucesso. Entre novamente e confirme seu autenticador.';
   document.getElementById('reset-form').reset();
  }catch(err){msg.textContent=err.message||'Não foi possível atualizar a senha.'}
  finally{botao.disabled=false}
@@ -225,7 +225,7 @@ document.getElementById('logout-button').addEventListener('click',async()=>{limp
 anoEl.addEventListener('change',()=>{ajustarAno('');atualizar()});for(const id of ['inicio','fim'])document.getElementById(id).addEventListener('change',()=>{sincronizarAno('',id);atualizar()});categoriaEl.addEventListener('change',atualizar);
 iniciar();
 
-function navegar(pagina){cancelarExclusaoLote();if(!['resumo','credito','investimentos','configuracoes','planos'].includes(pagina))pagina='resumo';if(pagina!=='configuracoes'){for(const id of ['fonte-feedback','pagamento-feedback']){const aviso=document.getElementById(id);if(aviso){aviso.textContent='';aviso.style.color='';}}}document.querySelectorAll('[data-view]').forEach(el=>{el.hidden=el.dataset.view!==pagina});document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('active',el.dataset.page===pagina));if(pagina==='credito')atualizarCredito(dados);if(pagina==='investimentos')atualizarInvestimentos(dados);window.scrollTo(0,0)}
+function navegar(pagina){cancelarExclusaoLote();if(!['resumo','credito','investimentos','configuracoes','planos','relatorios'].includes(pagina))pagina='resumo';if(pagina!=='configuracoes'){for(const id of ['fonte-feedback','pagamento-feedback']){const aviso=document.getElementById(id);if(aviso){aviso.textContent='';aviso.style.color='';}}}document.querySelectorAll('[data-view]').forEach(el=>{el.hidden=el.dataset.view!==pagina});document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('active',el.dataset.page===pagina));if(pagina==='credito')atualizarCredito(dados);if(pagina==='investimentos')atualizarInvestimentos(dados);window.scrollTo(0,0)}
 document.querySelectorAll('[data-page]').forEach(link=>link.addEventListener('click',e=>{e.preventDefault();const pagina=link.dataset.page;navegar(pagina);history.replaceState(null,'','#'+pagina)}));
 document.querySelectorAll('[data-mobile-settings]').forEach(link=>link.addEventListener('click',e=>{e.preventDefault();navegar('configuracoes');history.replaceState(null,'','#configuracoes')}));
 window.addEventListener('hashchange',()=>navegar(location.hash.slice(1)));

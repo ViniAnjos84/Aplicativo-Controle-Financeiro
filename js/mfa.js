@@ -1,3 +1,8 @@
+// Rótulos de interface independentes do aplicativo TOTP e dos nomes legados.
+function nomeAutenticador(f,i,fatores){
+ const ordenados=[...fatores].sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||''))||String(a.id).localeCompare(String(b.id)));
+ return ordenados.indexOf(f)===0?'Autenticador principal':'Autenticador secundário';
+}
 // Fluxo de segundo fator TOTP. O banco deve exigir aal2 via RLS antes da produção.
 let mfaPendente=null;
 const mfaScreen=document.getElementById('mfa-screen');
@@ -15,8 +20,8 @@ function exibirMfa(modo){
   const cadastro=modo==='enroll';
   mfaTitulo.textContent=cadastro?'Proteja sua conta':'Verificação em duas etapas';
   mfaDescricao.textContent=cadastro
-    ?'Abra o Google Authenticator, leia o QR Code e informe o código de 6 dígitos para concluir a configuração obrigatória.'
-    :'Informe o código de 6 dígitos exibido no Google Authenticator.';
+    ?'Abra seu aplicativo autenticador, leia o QR Code e informe o código de 6 dígitos para concluir a configuração obrigatória.'
+    :'Informe o código de 6 dígitos exibido no aplicativo autenticador.';
   document.getElementById('mfa-enroll-details').hidden=!cadastro;
   document.getElementById('mfa-factor-choice').hidden=true;
   mfaBotao.textContent=cadastro?'Ativar autenticação':'Verificar código';
@@ -38,7 +43,7 @@ async function exigirMfa(usuario){
     const escolha=document.getElementById('mfa-factor-choice');
     const select=document.getElementById('mfa-factor-select');
     escolha.hidden=verificados.length<2;
-    select.replaceChildren(...verificados.map((f,i)=>new Option(f.friendly_name||('Autenticador '+(i+1)),f.id)));
+    select.replaceChildren(...verificados.map((f,i)=>new Option(nomeAutenticador(f,i,verificados),f.id)));
     select.onchange=()=>{if(mfaPendente)mfaPendente.factorId=select.value;};
     return;
   }
@@ -54,7 +59,7 @@ async function exigirMfa(usuario){
     if(erroRemocao)throw new Error('Não foi possível reiniciar o cadastro do autenticador: '+erroRemocao.message);
   }
   const {data:novo,error:erroCadastro}=await cliente.auth.mfa.enroll({
-    factorType:'totp',friendlyName:'Google Authenticator'
+    factorType:'totp',friendlyName:'Autenticador principal'
   });
   if(erroCadastro)throw erroCadastro;
   if(geracao!==geracaoMfa)return;
@@ -128,7 +133,7 @@ async function atualizarBackupMfa(){
   const item=document.createElement('div');item.className='security-factor';
   const icone=document.createElement('span');icone.className='security-factor-icon';icone.textContent='⌑';icone.setAttribute('aria-hidden','true');
   const info=document.createElement('div');info.className='security-factor-info';
-  const nome=document.createElement('strong');nome.textContent=f.friendly_name||('Autenticador '+(i+1));
+  const nome=document.createElement('strong');nome.textContent=nomeAutenticador(f,i,ativos);
   const descricao=document.createElement('small');descricao.textContent=i===0?'Autenticador cadastrado':'Dispositivo adicional';
   info.append(nome,descricao);
   const tag=document.createElement('span');tag.className='security-factor-tag';tag.textContent='Ativo';
@@ -142,8 +147,8 @@ async function atualizarBackupMfa(){
  });
  const botao=document.getElementById('backup-mfa-start');
  botao.disabled=ativos.length>=2;
- botao.textContent=ativos.length>=2?'Limite atingido':ativos.length===0?'Cadastrar principal':'Adicionar reserva';
- document.querySelector('.security-add-copy strong').textContent=ativos.length===0?'Autenticador principal':'Autenticador de reserva';
+ botao.textContent=ativos.length>=2?'Limite atingido':ativos.length===0?'Cadastrar principal':'Adicionar secundário';
+ document.querySelector('.security-add-copy strong').textContent=ativos.length===0?'Autenticador principal':'Autenticador secundário';
  document.querySelector('.security-add-copy p').textContent=ativos.length>=2
   ?'Dois autenticadores estão ativos. Você pode usar qualquer um deles para entrar.'
   :ativos.length===0?'Cadastre seu primeiro autenticador para proteger a conta.':'Cadastre um segundo aplicativo ou dispositivo para manter o acesso caso perca o principal.';
@@ -192,13 +197,13 @@ document.getElementById('backup-mfa-start').addEventListener('click',async()=>{
    return;
   }
   if(nivel.currentLevel!=='aal2')throw new Error('Entre novamente e confirme seu autenticador antes de cadastrar outro.');
-  if(ativos.length!==1)throw new Error('O cadastro reserva exige exatamente um autenticador ativo.');
+  if(ativos.length!==1)throw new Error('O cadastro secundário exige exatamente um autenticador ativo.');
   if(geracao!==geracaoMfa)return;
   const pendentes=(fatores.all||[]).filter(f=>f.factor_type==='totp'&&f.status==='unverified');
   for(const fator of pendentes){const {error}=await cliente.auth.mfa.unenroll({factorId:fator.id});if(error)throw error;}
   if(geracao!==geracaoMfa)return;
   const nomesOcupados=new Set((fatores.all||ativos).filter(f=>!pendentes.some(p=>p.id===f.id)).map(f=>f.friendly_name));
-  const nome=['Autenticador reserva','Google Authenticator'].find(n=>!nomesOcupados.has(n));
+  const nome=['Autenticador secundário','Autenticador principal'].find(n=>!nomesOcupados.has(n));
   if(!nome)throw new Error('Não há um nome de autenticador disponível. Atualize a lista de dispositivos.');
   const {data,error}=await cliente.auth.mfa.enroll({factorType:'totp',friendlyName:nome});
   if(error)throw error;
@@ -221,7 +226,7 @@ document.getElementById('backup-mfa-form').addEventListener('submit',async e=>{
   if(error)throw error;
   limparCadastroReserva();
   await atualizarBackupMfa();
-  mensagemBackup('Autenticador de reserva ativado. Guarde-o em outro dispositivo.');
+  mensagemBackup('Autenticador secundário ativado. Guarde-o em outro dispositivo.');
  }catch(e){mensagemBackup(e.message||'Não foi possível confirmar o código.',true);}
  finally{botao.disabled=false;}
 });
