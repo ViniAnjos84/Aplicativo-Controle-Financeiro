@@ -133,7 +133,7 @@ async function atualizarBackupMfa(){
   const item=document.createElement('div');item.className='security-factor';
   const icone=document.createElement('span');icone.className='security-factor-icon';icone.textContent='⌑';icone.setAttribute('aria-hidden','true');
   const info=document.createElement('div');info.className='security-factor-info';
-  const nome=document.createElement('strong');nome.textContent=f.friendly_name||('Autenticador '+(i+1));
+  const nome=document.createElement('strong');nome.textContent=nomeAutenticador(f,i,ativos);
   const descricao=document.createElement('small');descricao.textContent=i===0?'Autenticador cadastrado':'Dispositivo adicional';
   info.append(nome,descricao);
   const tag=document.createElement('span');tag.className='security-factor-tag';tag.textContent='Ativo';
