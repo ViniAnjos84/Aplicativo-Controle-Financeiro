@@ -31,7 +31,7 @@ document.getElementById('first-password-form').addEventListener('submit',async e
  try{
   const {data:nivel,error:erroNivel}=await cliente.auth.mfa.getAuthenticatorAssuranceLevel();
   if(erroNivel)throw erroNivel;
-  if(nivel.currentLevel!=='aal2')throw new Error('Confirme seu Google Authenticator antes de trocar a senha.');
+  if(nivel.currentLevel!=='aal2')throw new Error('Confirme seu autenticador antes de trocar a senha.');
   const {error}=await cliente.auth.updateUser({password:senha});
   if(error)throw error;
   const {data,error:erroUsuario}=await cliente.auth.getUser();
@@ -142,7 +142,7 @@ async function prepararRecuperacao(){
   const escolha=document.getElementById('reset-factor-choice');
   const select=document.getElementById('reset-factor-select');
   escolha.hidden=verificados.length<2;
-  select.replaceChildren(...verificados.map((f,i)=>new Option(f.friendly_name||('Autenticador '+(i+1)),f.id)));
+  select.replaceChildren(...verificados.map((f,i)=>new Option(nomeAutenticador(f,i,verificados),f.id)));
   select.onchange=()=>{resetMfaFator=select.value;};
   formMfa.hidden=false;document.getElementById('reset-mfa-code').focus();
  }catch(err){msg.textContent=err.message||'Não foi possível preparar a recuperação.';formMfa.hidden=false;document.getElementById('reset-mfa-submit').disabled=true}
@@ -204,7 +204,7 @@ document.getElementById('reset-form').addEventListener('submit',async e=>{
   if(error)throw error;
   await cliente.auth.signOut();
   encerrarRecuperacao();mostrarLogin();
-  aviso.textContent='Senha alterada com sucesso. Entre novamente e confirme seu Google Authenticator.';
+  aviso.textContent='Senha alterada com sucesso. Entre novamente e confirme seu autenticador.';
   document.getElementById('reset-form').reset();
  }catch(err){msg.textContent=err.message||'Não foi possível atualizar a senha.'}
  finally{botao.disabled=false}
