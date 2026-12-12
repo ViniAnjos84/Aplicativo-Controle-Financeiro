@@ -446,15 +446,44 @@
 @media(max-width:480px){.saldo-tabela td,.saldo-tabela th{font-size:12px;padding:8px 4px}.saldo-acoes button{padding:7px 5px}}
 
 /* Botões de saldo no padrão das configurações existentes. */
-#saldo-gerenciar,.saldo-acoes button,.saldo-ano-controles button{border:1px solid #6065a8;border-radius:8px;background:#262b51;color:#e3e5ff;padding:9px 13px;font:inherit;font-size:12px;cursor:pointer}
+#saldo-gerenciar,#pwa-install,#pwa-update,.saldo-acoes button,.saldo-ano-controles button{border:1px solid #6065a8;border-radius:8px;background:#262b51;color:#e3e5ff;padding:9px 13px;font:inherit;font-size:12px;cursor:pointer}
 .saldo-acoes button{padding:7px 10px}
 .saldo-acoes .saldo-excluir{border-color:#784454;background:#3a222e;color:#ffc1cb}
 .saldo-acoes .saldo-cancelar,.saldo-ano-controles button{border-color:#354052;background:#263044;color:#e5ebf5}
 .saldo-acoes .saldo-salvar{background:#7278ee;border-color:#7278ee;color:#101620;font-weight:700}
-#saldo-gerenciar:disabled,.saldo-acoes button:disabled,.saldo-ano-controles button:disabled{opacity:.55;cursor:not-allowed}
+#saldo-gerenciar:disabled,#pwa-install:disabled,#pwa-update:disabled,.saldo-acoes button:disabled,.saldo-ano-controles button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:480px){.saldo-acoes button{padding:7px 5px}}
 
 .saldo-erro-dialog{border-color:#784454}
 .saldo-erro-dialog h2,.saldo-erro-dialog #saldo-valor-erro-msg{color:#ff8195}
 .saldo-erro-dialog #saldo-valor-erro-msg{line-height:1.6}
 .saldo-erro-dialog .modal-actions button:last-child{background:#3a222e;border-color:#784454;color:#ffc1cb}
+
+
+/* Layout intermediário: mantém a navegação lateral sem comprimir os gráficos. */
+@media (min-width:701px) and (max-width:1100px){
+  .sidebar{width:210px;padding-inline:12px}
+  .main{max-width:calc(100vw - 210px);padding:26px 20px}
+  .panel{min-width:0;padding-inline:18px}
+  .chart-area{gap:20px;flex-wrap:wrap}
+  .donut{flex:0 0 210px;width:210px;height:210px}
+  .donut-center{width:143px;height:143px}
+  .donut-center strong{font-size:18px}
+  .legend{flex:1 1 260px;min-width:0;max-width:100%;width:290px}
+  .legend-name{min-width:0;overflow-wrap:anywhere}
+  .legend-value,.legend-pct{flex-shrink:0;white-space:nowrap}
+  .metric-head{gap:6px}
+  .metric-icon{flex-shrink:0}
+  .metric-value{overflow-wrap:anywhere}
+  .topbar{gap:12px;flex-wrap:wrap}
+  .filter-controls:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (min-width:701px) and (max-width:900px){
+  .sidebar{width:190px;padding-inline:10px}
+  .main{max-width:calc(100vw - 190px);padding-inline:16px}
+  .brand{padding-inline:8px;font-size:20px}
+  .nav-item{padding-inline:10px;gap:9px}
+  .chart-area{flex-direction:column;flex-wrap:nowrap}
+  .donut{flex:0 0 auto}
+  .legend{flex:0 0 auto;width:100%;max-width:100%}
+}
