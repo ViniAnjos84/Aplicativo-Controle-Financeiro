@@ -2,7 +2,7 @@
 
 // Cache exclusivo desta instalação e versão.
 const PREFIX = 'controle-financeiro:' + self.registration.scope + ':';
-const CACHE = PREFIX + 'v2';
+const CACHE = PREFIX + 'v3';
 const OFFLINE = new URL('offline.html', self.registration.scope).href;
 const STATIC = new Set([
   "js/vendor/supabase.js",
