@@ -4,6 +4,10 @@ const loginScreen=document.getElementById('login-screen'), dashboard=document.ge
 const form=document.getElementById('login-form'), aviso=document.getElementById('login-error');
 const anoEl=document.getElementById('ano'),categoriaEl=document.getElementById('categoria');
 let dados=[], cliente=null;
+let inicializandoSessao=true;
+const telaSessao=document.getElementById("session-loading");
+function erroInicializacao(){document.getElementById("session-spinner").hidden=true;document.getElementById("session-loading-message").textContent="Não foi possível verificar sua sessão. Verifique a conexão e tente novamente.";document.getElementById("session-retry").hidden=false;}
+document.getElementById("session-retry").addEventListener("click",()=>location.reload());
 function mostrarLogin(){limparFiltroGraficoPagamentos();limparHistoricosExtras();limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
 async function prosseguirAposMfa(usuario){
  const {data,error}=await cliente.auth.getUser();
@@ -209,18 +213,27 @@ document.getElementById('reset-form').addEventListener('submit',async e=>{
  }catch(err){msg.textContent=err.message||'Não foi possível atualizar a senha.'}
  finally{botao.disabled=false}
 });
-async function iniciar(){if(!window.supabase || SUPABASE_PUBLISHABLE_KEY==='COLE_AQUI_SUA_CHAVE_PUBLICAVEL'){aviso.textContent='Configure a chave publicável em js/config.js.';return}
- cliente=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
- cliente.auth.onAuthStateChange((evento)=>{
-  if(evento==='PASSWORD_RECOVERY'){marcarRecuperacao();queueMicrotask(()=>{void prepararRecuperacao()})}
-  if(evento==='SIGNED_OUT'){encerrarRecuperacao();limparDadosMfa();mostrarLogin()}
- });
- const {data:{session},error}=await cliente.auth.getSession();
- if(error){aviso.textContent=error.message;return}
- if(recuperandoSenha){if(session?.user){await prepararRecuperacao();return}encerrarRecuperacao();mostrarLogin();return}
- if(session?.user){try{await exigirMfa(session.user)}catch(e){aviso.textContent='Não foi possível verificar a autenticação: '+e.message;mostrarLogin()}}
+async function iniciar(){
+ try{
+  if(!window.supabase || SUPABASE_PUBLISHABLE_KEY==='COLE_AQUI_SUA_CHAVE_PUBLICAVEL')throw new Error('Configuração indisponível.');
+  cliente=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+  cliente.auth.onAuthStateChange((evento)=>{
+   if(evento==='PASSWORD_RECOVERY'){marcarRecuperacao();if(!inicializandoSessao)setTimeout(()=>{void prepararRecuperacao()},0)}
+   if(evento==='SIGNED_OUT'){encerrarRecuperacao();limparDadosMfa();if(!inicializandoSessao)mostrarLogin()}
+  });
+  const {data:{session},error}=await cliente.auth.getSession();
+  if(error)throw error;
+  if(recuperandoSenha){if(session?.user){await prepararRecuperacao()}else{encerrarRecuperacao();mostrarLogin()}}
+  else if(session?.user){await exigirMfa(session.user)}
+  else mostrarLogin();
+  telaSessao.hidden=true;
+ }catch(e){
+  loginScreen.hidden=true;dashboard.hidden=true;
+  for(const id of ['mfa-screen','recover-screen','reset-screen','first-password-screen'])document.getElementById(id).hidden=true;
+  erroInicializacao();
+ }finally{inicializandoSessao=false}
 }
-form.addEventListener('submit',async e=>{e.preventDefault();if(!cliente)return;aviso.textContent='';const botao=document.getElementById('login-button');botao.disabled=true;botao.textContent='Entrando...';try{const {data,error}=await cliente.auth.signInWithPassword({email:document.getElementById('login-email').value.trim(),password:document.getElementById('login-password').value});if(error)throw error;await exigirMfa(data.user)}catch(e){aviso.textContent=e.message==='Invalid login credentials'?'E-mail ou senha incorretos.':e.message}finally{botao.disabled=false;botao.textContent='Entrar'}});
+form.addEventListener('submit',async e=>{e.preventDefault();if(!cliente||inicializandoSessao||!telaSessao.hidden||loginScreen.hidden)return;aviso.textContent='';const botao=document.getElementById('login-button');botao.disabled=true;botao.textContent='Entrando...';try{const {data,error}=await cliente.auth.signInWithPassword({email:document.getElementById('login-email').value.trim(),password:document.getElementById('login-password').value});if(error)throw error;await exigirMfa(data.user)}catch(e){aviso.textContent=e.message==='Invalid login credentials'?'E-mail ou senha incorretos.':e.message}finally{botao.disabled=false;botao.textContent='Entrar'}});
 document.getElementById('logout-button').addEventListener('click',async()=>{limparDadosMfa();if(cliente)await cliente.auth.signOut();dados=[];mostrarLogin()});
 anoEl.addEventListener('change',()=>{ajustarAno('');atualizar()});for(const id of ['inicio','fim'])document.getElementById(id).addEventListener('change',()=>{sincronizarAno('',id);atualizar()});categoriaEl.addEventListener('change',atualizar);
 iniciar();

@@ -512,3 +512,6 @@
 .password-eye-slash{opacity:0;stroke-dasharray:26;stroke-dashoffset:26;transition:opacity .18s ease,stroke-dashoffset .18s ease}
 .password-eye[aria-pressed="true"] .password-eye-slash{opacity:1;stroke-dashoffset:0}
 @media(prefers-reduced-motion:reduce){.password-eye-slash{transition:none}}
+
+/* Inicialização da sessão */
+.session-loading{min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#101827;color:#e5e7eb;padding:24px;text-align:center}.session-loading[hidden]{display:none}.session-loading-content{display:flex;flex-direction:column;align-items:center;gap:16px}.session-loading-content h1{font-size:24px;margin:0}.session-loading-content p{color:#a0aec0;margin:0}.session-spinner{width:28px;height:28px;border:3px solid #303b50;border-top-color:#818cf8;border-radius:50%;animation:session-spin .8s linear infinite}.session-spinner[hidden]{display:none}.session-loading-content button{padding:10px 20px;border:0;border-radius:8px;background:#818cf8;color:#101827;font-weight:600;cursor:pointer}@keyframes session-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.session-spinner{animation:none}}
