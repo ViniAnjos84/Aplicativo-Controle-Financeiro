@@ -68,4 +68,13 @@ function prepararAberturaPwa(win, doc) {
   else iniciar();
 }
 
+function prepararSkeletonAtualizacao(win, doc) {
+  const tipo = win.performance.getEntriesByType?.('navigation')[0]?.type;
+  // Uma página restaurada após descarte não é uma atualização solicitada.
+  if (tipo === 'reload' && !doc.wasDiscarded) {
+    doc.documentElement.classList.add('session-reload');
+  }
+}
+
+prepararSkeletonAtualizacao(window, document);
 prepararAberturaPwa(window, document);

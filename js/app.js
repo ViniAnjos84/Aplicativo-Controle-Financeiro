@@ -6,7 +6,8 @@ const anoEl=document.getElementById('ano'),categoriaEl=document.getElementById('
 let dados=[], cliente=null;
 let inicializandoSessao=true;
 const telaSessao=document.getElementById("session-loading");
-function erroInicializacao(){document.getElementById("session-spinner").hidden=true;document.getElementById("session-loading-message").textContent="Não foi possível verificar sua sessão. Verifique a conexão e tente novamente.";document.getElementById("session-retry").hidden=false;}
+function encerrarCarregamentoInicial(){telaSessao.hidden=true;document.documentElement.classList.remove('session-reload');}
+function erroInicializacao(){document.documentElement.classList.remove('session-reload');telaSessao.hidden=false;document.getElementById("session-spinner").hidden=true;document.getElementById("session-loading-message").textContent="Não foi possível verificar sua sessão. Verifique a conexão e tente novamente.";document.getElementById("session-retry").hidden=false;}
 document.getElementById("session-retry").addEventListener("click",()=>location.reload());
 function mostrarLogin(){limparFiltroGraficoPagamentos();limparHistoricosExtras();limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
 async function prosseguirAposMfa(usuario){
@@ -120,7 +121,7 @@ function atualizar(){const filtrados=filtrarIntervalo(dados,anoEl.value,document
  const historico=filtrarPendentes(filtrados,'');document.getElementById('contagem').textContent=`${historico.length} ${historico.length===1?'registro':'registros'}`;
  historicoResumo=historico;paginaHistorico=1;renderizarHistoricoResumo();
  renderizarGrafico(filtrados);renderizarBarrasResumo(filtrados);renderizarFluxoMensal(dados.filter(m=>opcaoSelecionada('categoria',normalizar(m.categoria||'Sem categoria'))&&filtrarExtras(m,'')),anoEl.value,document.getElementById('fim').value);renderizarPagamentos(filtrados);atualizarCredito(dados);atualizarInvestimentos(dados)}
-async function carregarPainel(usuario){document.getElementById('user-email').textContent=usuario.email||'';document.getElementById('credit-user-email').textContent=usuario.email||'';document.getElementById('invest-user-email').textContent=usuario.email||'';dados=await buscarMovimentacoes(cliente);await carregarPagamentos();await carregarFontes();await atualizarBackupMfa();await carregarPreferenciasSaldo(usuario);configurarAnos();atualizar();mostrarPainel();await solicitarSaldoAtual()}
+async function carregarPainel(usuario){document.getElementById('user-email').textContent=usuario.email||'';document.getElementById('credit-user-email').textContent=usuario.email||'';document.getElementById('invest-user-email').textContent=usuario.email||'';dados=await buscarMovimentacoes(cliente);await carregarPagamentos();await carregarFontes();await atualizarBackupMfa();await carregarPreferenciasSaldo(usuario);configurarAnos();atualizar();mostrarPainel();if(inicializandoSessao&&document.documentElement.classList.contains('session-reload'))encerrarCarregamentoInicial();await solicitarSaldoAtual()}
 // A sessão criada pelo link de recuperação não deve abrir o painel nem iniciar o MFA.
 const chaveRecuperacao='controle-financeiro:recuperacao';
 let recuperandoSenha=/(?:[?#&])type=recovery(?:[&#]|$)/.test(location.href)||sessionStorage.getItem(chaveRecuperacao)==='1';
@@ -226,7 +227,7 @@ async function iniciar(){
   if(recuperandoSenha){if(session?.user){await prepararRecuperacao()}else{encerrarRecuperacao();mostrarLogin()}}
   else if(session?.user){await exigirMfa(session.user)}
   else mostrarLogin();
-  telaSessao.hidden=true;
+  encerrarCarregamentoInicial();
  }catch(e){
   loginScreen.hidden=true;dashboard.hidden=true;
   for(const id of ['mfa-screen','recover-screen','reset-screen','first-password-screen'])document.getElementById(id).hidden=true;
