@@ -679,8 +679,35 @@
 @media(prefers-reduced-motion:reduce){.sk-block{animation:none;background-image:none}}
 
 /* Frequência: controle de janela e tooltip de todas as séries na data. */
-.frequencia-periodo{display:flex;align-items:center;gap:10px;margin-top:15px;color:var(--muted);font-size:12px}
-.frequencia-periodo select{font:inherit;color:var(--text);background:#101721;border:1px solid #354052;border-radius:8px;padding:8px 12px}
+/* Modelo compacto exclusivo do gráfico de frequência. */
+.frequencia-toolbar{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:16px}
+.frequencia-periodo,.frequencia-zoom{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:12px}
+.frequencia-periodo{flex:0 0 auto;min-width:100px}
+.frequencia-menu summary{min-height:38px;padding:9px 30px 9px 12px;white-space:nowrap}
+.frequencia-menu .month-options{min-width:116px}
+.frequencia-menu .month-option{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:40px;white-space:nowrap}
+.frequencia-menu .month-option svg{visibility:hidden;flex-shrink:0;color:#b7baff}
+.frequencia-menu .month-option[aria-pressed="true"] svg{visibility:visible}
+.frequencia-menu summary:focus-visible,.frequencia-menu .month-option:focus-visible{outline:2px solid #888dff;outline-offset:2px}
+.frequencia-zoom{margin-left:auto;align-items:flex-end}
+.frequencia-zoom .zoom-chart-controls{margin-top:0;gap:6px}
+.frequencia-zoom .zoom-chart-controls button{display:grid;place-items:center;min-width:38px;min-height:38px;padding:0}
+.frequencia-zoom .zoom-chart-controls span{min-width:42px;font-variant-numeric:tabular-nums}
+.payment-time-section #resumo-pagamentos-legenda{justify-content:center;margin:10px 0 0}
+.payment-time-section #resumo-pagamentos-barras{margin-top:12px}
+@media(max-width:700px){
+ .frequencia-toolbar{gap:8px}
+ .frequencia-periodo{min-width:96px}
+ .frequencia-menu summary{min-height:42px;padding-block:11px}
+ .frequencia-zoom .zoom-chart-controls{gap:4px}
+ .frequencia-zoom .zoom-chart-controls button{min-width:40px;min-height:42px}
+ .frequencia-zoom .zoom-chart-controls span{min-width:38px}
+}
+@media(max-width:360px){
+ .frequencia-periodo{min-width:88px}
+ .frequencia-zoom .zoom-chart-controls button{min-width:36px}
+ .frequencia-toolbar{column-gap:6px}
+}
 .time-legend-item i.frequencia-legenda-tracejada{border:1px dashed var(--text)}
 #resumo-pagamentos-barras .frequencia-alvo:hover,#resumo-pagamentos-barras .frequencia-alvo.selecionada,#resumo-pagamentos-barras .frequencia-alvo:focus{fill:#ffffff09;stroke:#8492a6;stroke-width:1;stroke-dasharray:3 4}
 #resumo-pagamentos-barras + .grafico-interativo-popup{white-space:pre-line;overflow-wrap:anywhere;width:max-content;max-width:calc(100% - 8px);line-height:1.6;font-weight:500}
