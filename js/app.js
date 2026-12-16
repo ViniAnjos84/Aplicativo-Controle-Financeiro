@@ -31,7 +31,7 @@ async function comCarregamentoPainel(acao){
  }
 }
 document.getElementById("session-retry").addEventListener("click",()=>location.reload());
-function mostrarLogin(){if(!inicializandoSessao)encerrarCarregamentoInicial();limparFiltroGraficoPagamentos();limparHistoricosExtras();limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
+function mostrarLogin(){if(!inicializandoSessao)encerrarCarregamentoInicial();limparGraficoFrequenciaPagamentos();limparHistoricosExtras();limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
 async function prosseguirAposMfa(usuario){
  await comCarregamentoPainel(async geracao=>{
   const {data,error}=await cliente.auth.getUser();

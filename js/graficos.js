@@ -50,7 +50,7 @@ function renderizarBarrasResumo(registros){
  const datasGastos=limitarDatasGrafico(datas,diario);
  desenharGraficoInterativo('resumo-gastos-barras',datasGastos,[{nome:'Gastos',cor:'#ff7384',valores:serieTemporal(saidas,datasGastos,diario)}],diario);
  document.getElementById('resumo-gastos-tag').textContent=diario?'Diário':'Mensal';
- prepararGraficoPagamentos(saidas,limitarDatasGrafico(datas,diario),diario);
+ prepararGraficoPagamentos(saidas,datas,diario);
 }
 
 
@@ -117,9 +117,16 @@ function mostrarPopupGrafico(host,barra){
  popup.textContent=barra.dataset.detalhe||barra.dataset.serie+' · '+data+' · '+moeda(Number(barra.dataset.valor));
  popup.hidden=false;
  const area=host.parentElement.getBoundingClientRect(),rect=barra.getBoundingClientRect();
- const centro=rect.left+rect.width/2-area.left,limite=Math.max(70,area.width-70);
- popup.style.left=Math.min(limite,Math.max(70,centro))+'px';
- popup.style.top=Math.max(2,rect.top-area.top-42)+'px';
+ const centro=rect.left+rect.width/2-area.left;
+ if(host.id==='resumo-pagamentos-barras'){
+  const metade=Math.min(area.width/2,popup.offsetWidth/2+4);
+  popup.style.left=Math.max(metade,Math.min(area.width-metade,centro))+'px';
+  popup.style.top=Math.max(2,rect.top-area.top-popup.offsetHeight-6)+'px';
+ }else{
+  const limite=Math.max(70,area.width-70);
+  popup.style.left=Math.min(limite,Math.max(70,centro))+'px';
+  popup.style.top=Math.max(2,rect.top-area.top-42)+'px';
+ }
 }
 for(const host of document.querySelectorAll('[data-grafico-interativo]')){
  host.addEventListener('pointerover',e=>{
@@ -158,50 +165,105 @@ document.querySelectorAll('[data-zoom-id]').forEach(controles=>{
  controles.querySelector('[data-zoom-reset]').addEventListener('click',()=>{zoomGraficos.set(id,1);mudarZoomGrafico(id,0)});
 });
 
-/* Seleção exclusiva do gráfico de pagamentos; null representa todas. */
+/* Frequência de pagamentos: contagem de saídas, após os filtros gerais. */
 const coresGraficoPagamentos=['#8489ff','#48d7ad','#ffb45d','#ff8195','#7bc2ff','#c69eff','#d5cf76'];
 const coresPorPagamento=new Map();
-let selecaoGraficoPagamentos=null,seriesGraficoPagamentos=[],datasGraficoPagamentos=[],diarioGraficoPagamentos=false;
-const filtroGraficoPagamentos=document.getElementById('pagamentos-grafico-filtro'),opcoesGraficoPagamentos=document.getElementById('pagamentos-grafico-opcoes');
-function prepararGraficoPagamentos(saidas,datas,diario){
- const grupos=new Map();
- for(const m of saidas){const nome=m.forma_pagamento||'Não informado',k=normalizar(nome);if(!grupos.has(k))grupos.set(k,{nome,registros:[]});grupos.get(k).registros.push(m)}
- for(const nome of nomesPagamentos()){const k=normalizar(nome);if(!grupos.has(k))grupos.set(k,{nome,registros:[]})}
- datasGraficoPagamentos=datas;diarioGraficoPagamentos=diario;
- seriesGraficoPagamentos=[...grupos].map(([chave,g])=>{if(!coresPorPagamento.has(chave))coresPorPagamento.set(chave,coresPorPagamento.size%coresGraficoPagamentos.length);const indice=coresPorPagamento.get(chave);return {chave,nome:g.nome,indice,cor:coresGraficoPagamentos[indice],valores:serieTemporal(g.registros,datas,diario)}});
- if(selecaoGraficoPagamentos!==null)selecaoGraficoPagamentos=new Set([...selecaoGraficoPagamentos].filter(k=>grupos.has(k)));
- renderizarFiltroGraficoPagamentos();
+let janelaFrequenciaPagamentos=5,contextoFrequenciaPagamentos=null;
+function dataLocalFrequencia(data){
+ return data.getFullYear()+'-'+String(data.getMonth()+1).padStart(2,'0')+'-'+String(data.getDate()).padStart(2,'0');
 }
-function renderizarFiltroGraficoPagamentos(){
- const selecionadas=seriesGraficoPagamentos.filter(s=>selecaoGraficoPagamentos===null||selecaoGraficoPagamentos.has(s.chave));
- const todas=selecionadas.length===seriesGraficoPagamentos.length;
- opcoesGraficoPagamentos.replaceChildren();
- function opcao(nome,checked,serie){
-  const label=document.createElement('label'),input=document.createElement('input'),texto=document.createElement('span');
-  input.type='checkbox';input.checked=checked;texto.textContent=nome;
-  if(serie){input.dataset.chave=serie.chave;const cor=document.createElement('i');cor.className='csp-cor-'+serie.indice;label.append(input,cor,texto)}else{input.dataset.todas='';input.indeterminate=selecionadas.length>0&&!todas;label.append(input,texto)}
-  opcoesGraficoPagamentos.append(label);
+function calcularFrequenciaPagamentos(saidas,datas,diario,janela=5,hoje=new Date()){
+ const limite=dataLocalFrequencia(hoje);
+ const periodos=datas.filter(k=>k<=limite.slice(0,diario?10:7));
+ const dias=periodos.map(k=>{
+  if(diario)return 1;
+  const [ano,mes]=k.split('-').map(Number);
+  return k===limite.slice(0,7)?hoje.getDate():new Date(ano,mes,0).getDate();
+ });
+ const indices=new Map(periodos.map((k,i)=>[k,i]));
+ const grupos=new Map();
+ for(const m of saidas){
+  const dia=String(m.data||'').slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dia)||dia>limite)continue;
+  const i=indices.get(diario?dia:dia.slice(0,7));
+  if(i===undefined)continue;
+  const nome=String(m.forma_pagamento||'').trim()||'Não informado',chave=normalizar(nome);
+  if(!grupos.has(chave))grupos.set(chave,{chave,nome,totais:periodos.map(()=>0)});
+  grupos.get(chave).totais[i]++;
  }
- opcao('Selecionar todas',todas);
- for(const serie of seriesGraficoPagamentos)opcao(serie.nome,selecionadas.includes(serie),serie);
- filtroGraficoPagamentos.querySelector('summary').textContent=todas?'Todas as formas de pagamento':selecionadas.length===1?selecionadas[0].nome:selecionadas.length?selecionadas.length+' selecionadas':'Selecione as formas de pagamento';
+ const denominadores=diario?periodos.map((_,i)=>Math.min(i+1,janela)):dias;
+ const series=[...grupos.values()].map(g=>({...g,valores:g.totais.map((n,i)=>{
+  if(!diario)return n/dias[i];
+  const inicio=Math.max(0,i-janela+1);
+  return g.totais.slice(inicio,i+1).reduce((s,v)=>s+v,0)/denominadores[i];
+ })}));
+ return {datas:periodos,dias:denominadores,series,diario};
+}
+function prepararGraficoPagamentos(saidas,datas,diario){
+ contextoFrequenciaPagamentos={saidas,datas,diario};
+ renderizarFrequenciaPagamentos();
+}
+function numeroFrequencia(n){return Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function renderizarFrequenciaPagamentos(){
+ if(!contextoFrequenciaPagamentos)return;
+ const {saidas,datas,diario}=contextoFrequenciaPagamentos;
+ const calculo=calcularFrequenciaPagamentos(saidas,datas,diario,janelaFrequenciaPagamentos);
+ const series=calculo.series.map(s=>{
+  if(!coresPorPagamento.has(s.chave))coresPorPagamento.set(s.chave,coresPorPagamento.size);
+  const ordem=coresPorPagamento.get(s.chave),indice=ordem%coresGraficoPagamentos.length;
+  return {...s,indice,cor:coresGraficoPagamentos[indice],traco:Math.floor(ordem/coresGraficoPagamentos.length)%2?'6 4':''};
+ });
+ document.getElementById('resumo-pagamentos-tag').textContent=diario?'Diário':'Mensal';
+ document.getElementById('pagamentos-frequencia-subtitulo').textContent=diario?'Média móvel de transações por dia · '+janelaFrequenciaPagamentos+' dias':'Média diária de transações em cada mês';
+ document.getElementById('pagamentos-frequencia-periodo').hidden=!diario;
  const legenda=document.getElementById('resumo-pagamentos-legenda');legenda.replaceChildren();
- for(const serie of selecionadas){const item=document.createElement('span'),cor=document.createElement('i');item.className='time-legend-item';cor.className='csp-cor-'+serie.indice;item.append(cor,document.createTextNode(serie.nome));legenda.append(item)}
- const host=document.getElementById('resumo-pagamentos-barras'),vazio=!selecionadas.length;
+ for(const serie of series){
+  const item=document.createElement('span'),cor=document.createElement('i');
+  item.className='time-legend-item';cor.className='csp-cor-'+serie.indice;
+  if(serie.traco)cor.classList.add('frequencia-legenda-tracejada');
+  item.append(cor,document.createTextNode(serie.nome));legenda.append(item);
+ }
+ const host=document.getElementById('resumo-pagamentos-barras'),vazio=!series.length||!calculo.datas.length;
  document.getElementById('pagamentos-grafico-vazio').hidden=!vazio;
  document.querySelector('[data-zoom-id="resumo-pagamentos-barras"]').hidden=vazio;
- host.hidden=vazio;document.getElementById('resumo-pagamentos-tag').textContent=diarioGraficoPagamentos?'Diário':'Mensal';
- if(vazio){host.replaceChildren();ocultarPopupGrafico(host)}else desenharGraficoInterativo(host.id,datasGraficoPagamentos,selecionadas,diarioGraficoPagamentos);
+ host.hidden=vazio;
+ if(vazio){host.replaceChildren();ocultarPopupGrafico(host);return;}
+ desenharFrequenciaPagamentos(host,calculo,series);
 }
-opcoesGraficoPagamentos.addEventListener('change',e=>{
- if(!e.target.matches('input[type="checkbox"]'))return;
- const chave=e.target.dataset.chave,todas=e.target.hasAttribute('data-todas');
- selecaoGraficoPagamentos=todas?(e.target.checked?null:new Set()):new Set([...opcoesGraficoPagamentos.querySelectorAll('input[data-chave]:checked')].map(x=>x.dataset.chave));
- if(selecaoGraficoPagamentos?.size===seriesGraficoPagamentos.length)selecaoGraficoPagamentos=null;
- renderizarFiltroGraficoPagamentos();
- const foco=[...opcoesGraficoPagamentos.querySelectorAll('input')].find(x=>todas?x.hasAttribute('data-todas'):x.dataset.chave===chave);foco?.focus();
+function desenharFrequenciaPagamentos(host,calculo,series){
+ const {datas,dias,diario}=calculo,W=760,H=260,L=62,R=18,T=20,B=44,iw=W-L-R,ih=H-T-B;
+ const passo=iw/datas.length,x=i=>L+(i+.5)*passo;
+ const max=Math.max(0,...series.flatMap(s=>s.valores)),ordem=10**Math.floor(Math.log10(Math.max(.01,max/4)));
+ const intervalo=[1,2,2.5,5,10].map(n=>n*ordem).find(n=>n>=max/4)||10*ordem;
+ const teto=Math.max(intervalo,Math.ceil(max/intervalo)*intervalo),y=v=>T+ih-v/teto*ih;
+ const linhas=Array.from({length:Math.round(teto/intervalo)+1},(_,i)=>{
+  const v=i*intervalo;
+  return '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#303b4c" stroke-dasharray="3 5"/><text x="'+(L-9)+'" y="'+(y(v)+4)+'" text-anchor="end" fill="#aeb9c9" font-size="12">'+v.toLocaleString('pt-BR',{maximumFractionDigits:3})+'</text>';
+ }).join('');
+ const rotulos=datas.map((k,i)=>'<text x="'+x(i)+'" y="'+(H-13)+'" text-anchor="middle" fill="#aeb9c9" font-size="11">'+(diario?k.slice(8):k.slice(5)+'/'+k.slice(2,4))+'</text>').join('');
+ const curvas=series.map(s=>{
+  const pontos=s.valores.map((v,i)=>x(i)+','+y(v)).join(' ');
+  const traco=s.traco?' stroke-dasharray="'+s.traco+'"':'';
+  return '<polyline points="'+pontos+'" fill="none" stroke="'+s.cor+'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"'+traco+'/>'+s.valores.map((v,i)=>'<circle cx="'+x(i)+'" cy="'+y(v)+'" r="'+(diario?2.2:3.4)+'" fill="'+s.cor+'"/>').join('');
+ }).join('');
+ // Uma área de interação por data permite consultar inclusive séries sobrepostas em zero.
+ const alvos=datas.map((k,i)=>{
+  const titulo=diario?dataBR(k):k.slice(5)+'/'+k.slice(0,4);
+  const detalhe=[titulo+' · '+dias[i]+(dias[i]===1?' dia':' dias'),...series.map(s=>s.nome+': '+numeroFrequencia(s.valores[i])+' trans./dia · '+s.totais[i]+(diario?' no dia':' no mês'))].join('\n');
+  return '<rect class="grafico-interativo-barra frequencia-alvo" data-data="'+k+'" data-detalhe="'+escapar(detalhe)+'" tabindex="0" role="button" aria-label="'+escapar(detalhe.replace(/\n/g,'; '))+'" x="'+(L+i*passo)+'" y="'+T+'" width="'+passo+'" height="'+ih+'" fill="transparent"/>';
+ }).join('');
+ host.innerHTML='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="group" aria-label="Frequência de utilização dos meios de pagamento, transações por dia">'+linhas+rotulos+curvas+alvos+'</svg>';
+ ocultarPopupGrafico(host);
+ zoomGraficos.set(host.id,zoomGraficos.get(host.id)||1);aplicarZoomGrafico(host.id);
+}
+document.getElementById('pagamentos-frequencia-janela').addEventListener('change',e=>{
+ const valor=Number(e.target.value);if(![3,5,7].includes(valor))return;
+ janelaFrequenciaPagamentos=valor;renderizarFrequenciaPagamentos();
 });
-document.addEventListener('click',e=>{if(!filtroGraficoPagamentos.contains(e.target))filtroGraficoPagamentos.open=false});
-function limparFiltroGraficoPagamentos(){
- selecaoGraficoPagamentos=null;seriesGraficoPagamentos=[];datasGraficoPagamentos=[];coresPorPagamento.clear();filtroGraficoPagamentos.open=false;opcoesGraficoPagamentos.replaceChildren();document.getElementById('resumo-pagamentos-legenda').replaceChildren();const host=document.getElementById('resumo-pagamentos-barras');host.replaceChildren();ocultarPopupGrafico(host);
+function limparGraficoFrequenciaPagamentos(){
+ contextoFrequenciaPagamentos=null;janelaFrequenciaPagamentos=5;coresPorPagamento.clear();
+ document.getElementById('pagamentos-frequencia-janela').value='5';
+ document.getElementById('resumo-pagamentos-legenda').replaceChildren();
+ const host=document.getElementById('resumo-pagamentos-barras');
+ host.replaceChildren();ocultarPopupGrafico(host);zoomGraficos.delete(host.id);
 }
