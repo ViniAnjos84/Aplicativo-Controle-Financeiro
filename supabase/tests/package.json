@@ -1,0 +1,7 @@
+{
+  "name": "controle-financeiro-testes-banco",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node fundacao_planos_assinaturas.mjs" },
+  "devDependencies": { "@electric-sql/pglite": "0.6.3" }
+}
