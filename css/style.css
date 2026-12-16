@@ -723,3 +723,41 @@
 .movimentacao-feedback-dialog .modal-actions{justify-content:center;margin:0}
 .movimentacao-feedback-dialog .modal-actions button{width:100%;min-height:44px}
 .movimentacao-feedback-dialog .modal-actions button:focus-visible{outline:2px solid #b7baff;outline-offset:3px}
+
+/* Animações decorativas do resultado: uma execução por abertura, sem bloquear OK. */
+.movimentacao-feedback-icone{position:relative}
+.feedback-efeitos{
+ position:absolute;left:50%;top:50%;width:120px;height:120px;
+ transform:translate(-50%,-50%);overflow:visible;pointer-events:none;
+ display:none
+}
+.feedback-raios,.feedback-ondas{display:none}
+@media(prefers-reduced-motion:no-preference){
+ .movimentacao-feedback-dialog[open] .feedback-efeitos{display:block}
+ .movimentacao-feedback-dialog[open][data-estado="sucesso"] .feedback-raios{display:block}
+ .movimentacao-feedback-dialog[open][data-estado="sucesso"] .feedback-raio{
+  opacity:0;animation:feedback-explosao .65s ease-out .2s both
+ }
+ .movimentacao-feedback-dialog[open][data-estado="sucesso"] .movimentacao-feedback-icone>svg[data-feedback-icone="sucesso"]{
+  animation:feedback-confirmacao .45s cubic-bezier(.2,.7,.3,1) both
+ }
+ .movimentacao-feedback-dialog[open]:is([data-estado="pendencias"],[data-estado="erro"]) .feedback-ondas{display:block}
+ .movimentacao-feedback-dialog[open]:is([data-estado="pendencias"],[data-estado="erro"]) .feedback-onda{
+  transform-origin:60px 60px;opacity:0;animation:feedback-pulso .8s ease-out both
+ }
+ .movimentacao-feedback-dialog[open] .feedback-onda-segunda{animation-delay:.18s}
+}
+@keyframes feedback-explosao{
+ 0%{transform:translateY(0);opacity:0}
+ 25%{opacity:1}
+ 100%{transform:translateY(-21px);opacity:0}
+}
+@keyframes feedback-confirmacao{
+ 0%{transform:scale(.7)}
+ 65%{transform:scale(1.12)}
+ 100%{transform:scale(1)}
+}
+@keyframes feedback-pulso{
+ 0%{transform:scale(1);opacity:.6}
+ 100%{transform:scale(1.6);opacity:0}
+}
