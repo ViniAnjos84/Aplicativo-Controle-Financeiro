@@ -236,7 +236,7 @@ function renderizarFrequenciaPagamentos(){
  }
  const host=document.getElementById('resumo-pagamentos-barras'),vazio=!series.length||!calculo.datas.length;
  document.getElementById('pagamentos-grafico-vazio').hidden=!vazio;
- host.closest('.payment-time-section').querySelector('.frequencia-zoom').hidden=vazio;
+ host.closest('.payment-time-section').querySelector('.chart-zoom').hidden=vazio;
  legenda.hidden=vazio;
  host.hidden=vazio;
  if(vazio){host.replaceChildren();ocultarPopupGrafico(host);return;}

@@ -303,10 +303,18 @@
 .main,.panel{min-width:0}
 .zoom-chart-scroll{overflow-x:auto;overflow-y:hidden;max-width:100%;width:100%;min-width:0;contain:layout}
 .zoom-chart-scroll svg,.evolution-chart.zoom-chart-scroll svg{width:100%;height:auto;max-width:none;max-height:none;min-height:0}
-.zoom-chart-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:14px}
-.zoom-chart-controls button{border:1px solid #354052;border-radius:7px;background:#202c40;color:#e4eafa;min-height:32px;padding:5px 12px;cursor:pointer;font:inherit;font-weight:650}
+/* Controle de zoom compartilhado por todos os gráficos interativos. */
+.chart-zoom{display:flex;flex-direction:column;align-items:flex-end;gap:5px;margin:14px 0 0 auto;color:var(--muted);font-size:12px}
+.zoom-chart-controls{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin:0}
+.zoom-chart-controls button{display:grid;place-items:center;min-width:38px;min-height:38px;padding:0;border:1px solid #354052;border-radius:7px;background:#202c40;color:#e4eafa;cursor:pointer;font:inherit;font-weight:650}
 .zoom-chart-controls button:disabled{opacity:.35;cursor:default}
-.zoom-chart-controls span{font-size:12px;color:#b9c4d4;min-width:45px;text-align:center}
+.zoom-chart-controls span{font-size:12px;color:#b9c4d4;min-width:42px;text-align:center;font-variant-numeric:tabular-nums}
+@media(max-width:700px){
+ .zoom-chart-controls{gap:4px}
+ .zoom-chart-controls button{min-width:40px;min-height:42px}
+ .zoom-chart-controls span{min-width:38px}
+}
+@media(max-width:360px){.zoom-chart-controls button{min-width:36px}}
 @media(min-width:701px){.layout{min-width:0}.main{min-width:0;max-width:calc(100vw - 245px)}}
 @media(max-width:700px){.zoom-chart-scroll svg,.evolution-chart.zoom-chart-scroll svg{height:auto;min-height:0}}
 
@@ -681,7 +689,7 @@
 /* Frequência: controle de janela e tooltip de todas as séries na data. */
 /* Modelo compacto exclusivo do gráfico de frequência. */
 .frequencia-toolbar{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:16px}
-.frequencia-periodo,.frequencia-zoom{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:12px}
+.frequencia-periodo{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:12px}
 .frequencia-periodo{flex:0 0 auto;min-width:100px}
 .frequencia-menu summary{min-height:38px;padding:9px 30px 9px 12px;white-space:nowrap}
 .frequencia-menu .month-options{min-width:116px}
@@ -689,23 +697,16 @@
 .frequencia-menu .month-option svg{visibility:hidden;flex-shrink:0;color:#b7baff}
 .frequencia-menu .month-option[aria-pressed="true"] svg{visibility:visible}
 .frequencia-menu summary:focus-visible,.frequencia-menu .month-option:focus-visible{outline:2px solid #888dff;outline-offset:2px}
-.frequencia-zoom{margin-left:auto;align-items:flex-end}
-.frequencia-zoom .zoom-chart-controls{margin-top:0;gap:6px}
-.frequencia-zoom .zoom-chart-controls button{display:grid;place-items:center;min-width:38px;min-height:38px;padding:0}
-.frequencia-zoom .zoom-chart-controls span{min-width:42px;font-variant-numeric:tabular-nums}
+.frequencia-toolbar .chart-zoom{margin-top:0}
 .payment-time-section #resumo-pagamentos-legenda{justify-content:center;margin:10px 0 0}
 .payment-time-section #resumo-pagamentos-barras{margin-top:12px}
 @media(max-width:700px){
  .frequencia-toolbar{gap:8px}
  .frequencia-periodo{min-width:96px}
  .frequencia-menu summary{min-height:42px;padding-block:11px}
- .frequencia-zoom .zoom-chart-controls{gap:4px}
- .frequencia-zoom .zoom-chart-controls button{min-width:40px;min-height:42px}
- .frequencia-zoom .zoom-chart-controls span{min-width:38px}
 }
 @media(max-width:360px){
  .frequencia-periodo{min-width:88px}
- .frequencia-zoom .zoom-chart-controls button{min-width:36px}
  .frequencia-toolbar{column-gap:6px}
 }
 .time-legend-item i.frequencia-legenda-tracejada{border:1px dashed var(--text)}
