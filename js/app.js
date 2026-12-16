@@ -6,6 +6,35 @@ const anoEl=document.getElementById('ano'),categoriaEl=document.getElementById('
 let dados=[], cliente=null;
 let inicializandoSessao=true;
 const telaSessao=document.getElementById("session-loading");
+const modal=document.getElementById('entry-dialog'),formEntry=document.getElementById('entry-form');let editingId=null;
+// Feedback genérico: os estados de pendências e erro podem ser reutilizados pela IA.
+const feedbackMovimentacao=document.getElementById('movimentacao-feedback-dialog');
+const estadosFeedbackMovimentacao={
+ sucesso:{titulo:'Tudo certo!',mensagem:'Movimentação cadastrada com sucesso.',icone:'sucesso'},
+ pendencias:{titulo:'Registrada com pendências',mensagem:'Movimentação registrada com pendências.',icone:'pendencias'},
+ erro:{titulo:'Não foi possível confirmar',mensagem:'Não foi possível confirmar o cadastro da movimentação. Confira o histórico antes de tentar novamente.',icone:'erro'},
+ atualizacao:{titulo:'Movimentação salva',mensagem:'A movimentação foi salva, mas não foi possível atualizar o painel. Atualize a página para conferir.',icone:'pendencias'}
+};
+function mostrarFeedbackMovimentacao(estado,geracao=geracaoMfa){
+ if(geracao!==geracaoMfa||dashboard.hidden||recuperandoSenha||!Object.hasOwn(estadosFeedbackMovimentacao,estado))return false;
+ const resultado=estadosFeedbackMovimentacao[estado];
+ feedbackMovimentacao.dataset.estado=resultado.icone;
+ document.getElementById('movimentacao-feedback-titulo').textContent=resultado.titulo;
+ document.getElementById('movimentacao-feedback-mensagem').textContent=resultado.mensagem;
+ for(const icone of feedbackMovimentacao.querySelectorAll('[data-feedback-icone]'))icone.hidden=icone.dataset.feedbackIcone!==resultado.icone;
+ if(!feedbackMovimentacao.open)feedbackMovimentacao.showModal();
+ return true;
+}
+document.getElementById('movimentacao-feedback-ok').addEventListener('click',()=>feedbackMovimentacao.close());
+function fecharFeedbackMovimentacao(){if(feedbackMovimentacao.open)feedbackMovimentacao.close()}
+let salvandoMovimentacao=false;
+function invalidarFormularioMovimentacao(){
+ fecharFeedbackMovimentacao();
+ if(modal.open)modal.close();
+ formEntry.reset();
+ document.getElementById('entry-error').textContent='';
+}
+
 function encerrarCarregamentoInicial(){telaSessao.hidden=true;document.documentElement.classList.remove('session-reload');}
 function erroInicializacao(){document.documentElement.classList.remove('session-reload');telaSessao.hidden=false;document.getElementById("session-spinner").hidden=true;document.getElementById("session-loading-message").textContent="Não foi possível verificar sua sessão. Verifique a conexão e tente novamente.";document.getElementById("session-retry").hidden=false;}
 // Reutiliza o skeleton após o MFA, sem mudar o fluxo da abertura inicial.
@@ -31,7 +60,7 @@ async function comCarregamentoPainel(acao){
  }
 }
 document.getElementById("session-retry").addEventListener("click",()=>location.reload());
-function mostrarLogin(){if(!inicializandoSessao)encerrarCarregamentoInicial();limparGraficoFrequenciaPagamentos();limparHistoricosExtras();limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
+function mostrarLogin(){invalidarFormularioMovimentacao();if(!inicializandoSessao)encerrarCarregamentoInicial();limparGraficoFrequenciaPagamentos();limparHistoricosExtras();limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
 async function prosseguirAposMfa(usuario){
  await comCarregamentoPainel(async geracao=>{
   const {data,error}=await cliente.auth.getUser();
@@ -170,7 +199,7 @@ let recuperandoSenha=/(?:[?#&])type=recovery(?:[&#]|$)/.test(location.href)||ses
 function marcarRecuperacao(){recuperandoSenha=true;sessionStorage.setItem(chaveRecuperacao,'1');}
 function encerrarRecuperacao(){recuperandoSenha=false;sessionStorage.removeItem(chaveRecuperacao);resetMfaVerificado=false;resetMfaFator=null;limparUrlRecuperacao();}
 const recoverScreen=document.getElementById('recover-screen'),resetScreen=document.getElementById('reset-screen');
-function exibirTelaAuth(tela){if(!inicializandoSessao)encerrarCarregamentoInicial();loginScreen.hidden=true;dashboard.hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('mfa-screen').hidden=true;recoverScreen.hidden=tela!=='recover';resetScreen.hidden=tela!=='reset'}
+function exibirTelaAuth(tela){invalidarFormularioMovimentacao();if(!inicializandoSessao)encerrarCarregamentoInicial();loginScreen.hidden=true;dashboard.hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('mfa-screen').hidden=true;recoverScreen.hidden=tela!=='recover';resetScreen.hidden=tela!=='reset'}
 let resetMfaVerificado=false,resetMfaFator=null;
 async function prepararRecuperacao(){
  marcarRecuperacao();exibirTelaAuth('reset');
@@ -286,7 +315,7 @@ document.querySelectorAll('[data-page]').forEach(link=>link.addEventListener('cl
 document.querySelectorAll('[data-mobile-settings]').forEach(link=>link.addEventListener('click',e=>{e.preventDefault();navegar('configuracoes');history.replaceState(null,'','#configuracoes')}));
 window.addEventListener('hashchange',()=>navegar(location.hash.slice(1)));
 navegar(location.hash.slice(1));
-document.querySelector('[data-go-settings]').addEventListener('click', e => { e.preventDefault(); modal.close(); navegar('configuracoes'); history.replaceState(null,'','#configuracoes'); });
+document.querySelector('[data-go-settings]').addEventListener('click', e => { e.preventDefault(); if(salvandoMovimentacao)return; modal.close(); navegar('configuracoes'); history.replaceState(null,'','#configuracoes'); });
 
 function montarSeletorMes(id){
  const el=document.getElementById(id),caixa=document.querySelector('[data-mes="'+id+'"]');if(!el||!caixa)return;
@@ -301,18 +330,64 @@ for(const prefix of ['','credito-','invest-'])for(const campo of ['inicio','fim'
 function iniciarDatas(prefix){const mes=String(new Date().getMonth()+1).padStart(2,'0');document.getElementById(prefix+'inicio').value=mes;document.getElementById(prefix+'fim').value=mes;for(const campo of ['inicio','fim'])montarSeletorMes(prefix+campo)}
 function ajustarAno(prefix){const ano=Number(document.getElementById(prefix+'ano').value),hoje=new Date(),mes=ano===hoje.getFullYear()?hoje.getMonth()+1:12;document.getElementById(prefix+'inicio').value=String(mes).padStart(2,'0');document.getElementById(prefix+'fim').value=String(mes).padStart(2,'0');for(const campo of ['inicio','fim'])montarSeletorMes(prefix+campo)}
 function sincronizarAno(prefix,id){const ini=document.getElementById(prefix+'inicio'),fim=document.getElementById(prefix+'fim');if(ini.value>fim.value){if(id==='inicio')fim.value=ini.value;else ini.value=fim.value}for(const campo of ['inicio','fim'])montarSeletorMes(prefix+campo)}
-const modal=document.getElementById('entry-dialog'),formEntry=document.getElementById('entry-form');let editingId=null;
-function abrirFormulario(id=null){editingId=id;formEntry.reset();document.getElementById('entry-error').textContent='';document.getElementById('entry-title').textContent=id?'Editar movimentação':'Nova movimentação';const m=dados.find(r=>String(r.id)===String(id));formEntry.elements.namedItem('tipo_movimentacao').value=m?.tipo_movimentacao||'saida';for(const k of ['descricao','valor'])formEntry.elements.namedItem(k).value=m?.[k]??'';configurarCategoriaFormulario(m?.categoria||'');formEntry.elements.namedItem('data').value=m?.data||new Date().toLocaleDateString('en-CA');configurarPagamentosFormulario(m?.forma_pagamento||'');configurarFontesFormulario(m?.fonte_pagamento||'');modal.showModal()}
+
+function abrirFormulario(id=null){if(salvandoMovimentacao||dashboard.hidden)return;editingId=id;formEntry.reset();document.getElementById('entry-error').textContent='';document.getElementById('entry-title').textContent=id?'Editar movimentação':'Nova movimentação';const m=dados.find(r=>String(r.id)===String(id));formEntry.elements.namedItem('tipo_movimentacao').value=m?.tipo_movimentacao||'saida';for(const k of ['descricao','valor'])formEntry.elements.namedItem(k).value=m?.[k]??'';configurarCategoriaFormulario(m?.categoria||'');formEntry.elements.namedItem('data').value=m?.data||new Date().toLocaleDateString('en-CA');configurarPagamentosFormulario(m?.forma_pagamento||'');configurarFontesFormulario(m?.fonte_pagamento||'');modal.showModal()}
 document.querySelectorAll('[data-add]').forEach(b=>b.addEventListener('click',()=>abrirFormulario()));
-document.getElementById('entry-close').onclick=()=>modal.close();document.getElementById('entry-cancel').onclick=()=>modal.close();
+document.getElementById('entry-close').onclick=()=>{if(!salvandoMovimentacao)modal.close()};document.getElementById('entry-cancel').onclick=()=>{if(!salvandoMovimentacao)modal.close()};
+modal.addEventListener('cancel',e=>{if(salvandoMovimentacao)e.preventDefault()});
 function atualizarSelecaoLote(painel){const ativo=painel.querySelector('[data-bulk-toggle]').getAttribute('aria-pressed')==='true';painel.querySelectorAll('[data-bulk-choice]').forEach(el=>{el.hidden=!ativo;if(!ativo)el.querySelector('input').checked=false});const n=painel.querySelectorAll('[data-bulk-id]:checked').length;const b=painel.querySelector('[data-bulk-confirm]');b.hidden=!ativo;b.disabled=!n||bulkBusy;b.textContent='Excluir registros selecionados ('+n+')';}
 function cancelarExclusaoLote(){bulkGeneration++;deletingIds=[];document.querySelectorAll('[data-bulk-toggle]').forEach(b=>{b.setAttribute('aria-pressed','false');atualizarSelecaoLote(b.closest('.table-panel'))});const d=document.getElementById('delete-dialog');if(d.open)d.close();}
 for(const b of document.querySelectorAll('[data-bulk-toggle]')){const painel=b.closest('.table-panel');b.onclick=()=>{if(bulkBusy)return;const ativo=b.getAttribute('aria-pressed')==='true';cancelarExclusaoLote();if(!ativo){b.setAttribute('aria-pressed','true');const toggle=painel.querySelector('.history-toggle');if(toggle&&toggle.getAttribute('aria-expanded')!=='true')toggle.click();atualizarSelecaoLote(painel)}};painel.addEventListener('change',e=>{if(e.target.matches('[data-bulk-id]'))atualizarSelecaoLote(painel)});new MutationObserver(()=>atualizarSelecaoLote(painel)).observe(painel.querySelector('tbody'),{childList:true});painel.querySelector('[data-bulk-confirm]').onclick=()=>{if(bulkBusy)return;deletingIds=[...new Set([...painel.querySelectorAll('[data-bulk-id]:checked')].map(el=>el.dataset.bulkId))];if(!deletingIds.length)return;document.getElementById('delete-description').textContent='Excluir '+deletingIds.length+' movimentação(ões) selecionada(s)?';document.getElementById('delete-error').textContent='';document.getElementById('delete-dialog').showModal()}}
 document.addEventListener('click',e=>{const edit=e.target.closest('[data-edit]');if(edit)abrirFormulario(edit.dataset.edit)});
 document.getElementById('delete-cancel').onclick=()=>{deletingIds=[];document.getElementById('delete-dialog').close()};
 document.getElementById('delete-dialog').addEventListener('cancel',e=>{if(bulkBusy)e.preventDefault();else deletingIds=[]});
-async function recarregar(){dados=await buscarMovimentacoes(cliente);configurarCategorias();configurarFiltrosExtras();atualizar();atualizarCredito(dados);atualizarInvestimentos(dados)}
-formEntry.addEventListener('submit',async e=>{e.preventDefault();const save=document.getElementById('entry-save');save.disabled=true;document.getElementById('entry-error').textContent='';try{const {data:{user},error:authError}=await cliente.auth.getUser();if(authError||!user)throw new Error('Sessão expirada. Entre novamente.');const payload={};for(const k of ['tipo_movimentacao','descricao','valor','categoria','forma_pagamento','fonte_pagamento','data'])payload[k]=formEntry.elements.namedItem(k).value.trim();payload.categoria=document.getElementById('categoria-nova').hidden?formEntry.elements.namedItem('categoria').value.trim():document.getElementById('categoria-nova').value.trim();if(!payload.categoria||payload.categoria.length>100)throw new Error('Informe uma categoria com até 100 caracteres.');payload.fonte_pagamento=payload.fonte_pagamento||null;payload.valor=Number(payload.valor);if(!Number.isFinite(payload.valor)||payload.valor<0)throw new Error('Valor inválido.');let query;if(editingId){query=cliente.from('movimentacoes').update(payload).eq('id',editingId).eq('user_id',user.id).select('id')}else{query=cliente.from('movimentacoes').insert({...payload,user_id:user.id}).select('id')}const {data:salvos,error}=await query;if(error)throw error;if(!salvos?.length)throw new Error('Registro não encontrado ou sem permissão.');await recarregar();modal.close()}catch(err){document.getElementById('entry-error').textContent=err.message}finally{save.disabled=false}});
+async function recarregar(geracao=null){const registros=await buscarMovimentacoes(cliente);if(geracao!==null&&(geracao!==geracaoMfa||dashboard.hidden||recuperandoSenha))return;dados=registros;configurarCategorias();configurarFiltrosExtras();atualizar();atualizarCredito(dados);atualizarInvestimentos(dados)}
+async function salvarMovimentacaoManual(e){
+ e.preventDefault();
+ if(salvandoMovimentacao||!modal.open||dashboard.hidden)return;
+ const save=document.getElementById('entry-save'),erroForm=document.getElementById('entry-error');
+ const cancelar=document.getElementById('entry-cancel'),fechar=document.getElementById('entry-close');
+ const geracao=geracaoMfa,id=editingId;
+ const vigente=()=>geracao===geracaoMfa&&!dashboard.hidden&&!recuperandoSenha;
+ let tentativa=false,gravada=false;
+ salvandoMovimentacao=true;save.disabled=cancelar.disabled=fechar.disabled=true;
+ erroForm.textContent='';
+ try{
+  const payload={};
+  for(const k of ['tipo_movimentacao','descricao','valor','categoria','forma_pagamento','fonte_pagamento','data'])payload[k]=formEntry.elements.namedItem(k).value.trim();
+  payload.categoria=document.getElementById('categoria-nova').hidden?formEntry.elements.namedItem('categoria').value.trim():document.getElementById('categoria-nova').value.trim();
+  if(!payload.categoria||payload.categoria.length>100)throw new Error('Informe uma categoria com até 100 caracteres.');
+  payload.fonte_pagamento=payload.fonte_pagamento||null;payload.valor=Number(payload.valor);
+  if(!Number.isFinite(payload.valor)||payload.valor<0)throw new Error('Valor inválido.');
+  const {data:{user},error:authError}=await cliente.auth.getUser();
+  if(!vigente())return;
+  if(authError||!user)throw new Error('Sessão expirada. Entre novamente.');
+  let query;
+  if(id)query=cliente.from('movimentacoes').update(payload).eq('id',id).eq('user_id',user.id).select('id');
+  else query=cliente.from('movimentacoes').insert({...payload,user_id:user.id}).select('id');
+  tentativa=true;
+  const {data:salvos,error}=await query;
+  if(error)throw error;
+  if(!salvos?.length)throw new Error('Registro não encontrado ou sem permissão.');
+  gravada=true;
+  if(!vigente())return;
+  modal.close();
+  await recarregar(geracao);
+  if(!id&&vigente())mostrarFeedbackMovimentacao('sucesso',geracao);
+ }catch(err){
+  if(!vigente())return;
+  if(gravada){
+   if(modal.open)modal.close();
+   mostrarFeedbackMovimentacao('atualizacao',geracao);
+  }else{
+   erroForm.textContent=err.message||'Não foi possível salvar a movimentação.';
+   if(!id&&tentativa)mostrarFeedbackMovimentacao('erro',geracao);
+  }
+ }finally{
+  salvandoMovimentacao=false;save.disabled=cancelar.disabled=fechar.disabled=false;
+ }
+}
+formEntry.addEventListener('submit',salvarMovimentacaoManual);
 document.getElementById('delete-confirm').onclick=async()=>{if(bulkBusy||!deletingIds.length)return;const ids=[...deletingIds],geracao=bulkGeneration,b=document.getElementById('delete-confirm'),cancel=document.getElementById('delete-cancel');bulkBusy=true;b.disabled=cancel.disabled=true;try{const {data:{user},error:authError}=await cliente.auth.getUser();if(authError||!user||geracao!==bulkGeneration)throw new Error('Sessão expirada.');const {data:removidos,error}=await cliente.from('movimentacoes').delete().in('id',ids).eq('user_id',user.id).select('id');if(error)throw error;const n=removidos?.length||0;deletingIds=[];if(geracao!==bulkGeneration)return;await recarregar();if(n!==ids.length){document.getElementById('delete-error').textContent=n+' de '+ids.length+' registros excluídos. Confira o histórico antes de tentar novamente.';return}cancelarExclusaoLote()}catch(e){if(geracao===bulkGeneration)document.getElementById('delete-error').textContent=e.message}finally{bulkBusy=false;b.disabled=cancel.disabled=false;document.querySelectorAll('[data-bulk-toggle]').forEach(el=>atualizarSelecaoLote(el.closest('.table-panel')))}};
 
 function configurarFiltrosExtras(){

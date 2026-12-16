@@ -712,3 +712,14 @@
 .time-legend-item i.frequencia-legenda-tracejada{border:1px dashed var(--text)}
 #resumo-pagamentos-barras .frequencia-alvo:hover,#resumo-pagamentos-barras .frequencia-alvo.selecionada,#resumo-pagamentos-barras .frequencia-alvo:focus{fill:#ffffff09;stroke:#8492a6;stroke-width:1;stroke-dasharray:3 4}
 #resumo-pagamentos-barras + .grafico-interativo-popup{white-space:pre-line;overflow-wrap:anywhere;width:max-content;max-width:calc(100% - 8px);line-height:1.6;font-weight:500}
+
+/* Resultado de movimentação: cadastro manual e futura integração por IA. */
+.movimentacao-feedback-dialog{width:min(360px,calc(100vw - 28px));padding:26px 24px 22px;text-align:center}
+.movimentacao-feedback-icone{display:grid;place-items:center;width:66px;height:66px;margin:0 auto 17px;border-radius:50%;background:#173d36;color:#45d6a1;border:1px solid #286b54}
+.movimentacao-feedback-dialog[data-estado="pendencias"] .movimentacao-feedback-icone{background:#453720;color:#ffcb77;border-color:#806133}
+.movimentacao-feedback-dialog[data-estado="erro"] .movimentacao-feedback-icone{background:#462a38;color:#ff8195;border-color:#784454}
+.movimentacao-feedback-dialog h2{margin:0;font-size:20px;line-height:1.3}
+.movimentacao-feedback-dialog p{margin:9px 0 20px;line-height:1.55;font-size:14px;color:#b5bfcd}
+.movimentacao-feedback-dialog .modal-actions{justify-content:center;margin:0}
+.movimentacao-feedback-dialog .modal-actions button{width:100%;min-height:44px}
+.movimentacao-feedback-dialog .modal-actions button:focus-visible{outline:2px solid #b7baff;outline-offset:3px}
