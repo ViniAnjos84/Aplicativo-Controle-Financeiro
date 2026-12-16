@@ -60,7 +60,7 @@ async function comCarregamentoPainel(acao){
  }
 }
 document.getElementById("session-retry").addEventListener("click",()=>location.reload());
-function mostrarLogin(){invalidarFormularioMovimentacao();if(!inicializandoSessao)encerrarCarregamentoInicial();limparGraficoCategorias();limparGraficoFrequenciaPagamentos();limparHistoricosExtras();limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
+function mostrarLogin(){invalidarFormularioMovimentacao();if(!inicializandoSessao)encerrarCarregamentoInicial();limparGraficoCategorias();limparGraficoFrequenciaPagamentos();renderizarPagamentos([]);limparHistoricosExtras();limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
 async function prosseguirAposMfa(usuario){
  await comCarregamentoPainel(async geracao=>{
   const {data,error}=await cliente.auth.getUser();
@@ -199,7 +199,7 @@ let recuperandoSenha=/(?:[?#&])type=recovery(?:[&#]|$)/.test(location.href)||ses
 function marcarRecuperacao(){recuperandoSenha=true;sessionStorage.setItem(chaveRecuperacao,'1');}
 function encerrarRecuperacao(){recuperandoSenha=false;sessionStorage.removeItem(chaveRecuperacao);resetMfaVerificado=false;resetMfaFator=null;limparUrlRecuperacao();}
 const recoverScreen=document.getElementById('recover-screen'),resetScreen=document.getElementById('reset-screen');
-function exibirTelaAuth(tela){invalidarFormularioMovimentacao();limparGraficoCategorias();if(!inicializandoSessao)encerrarCarregamentoInicial();loginScreen.hidden=true;dashboard.hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('mfa-screen').hidden=true;recoverScreen.hidden=tela!=='recover';resetScreen.hidden=tela!=='reset'}
+function exibirTelaAuth(tela){invalidarFormularioMovimentacao();limparGraficoCategorias();renderizarPagamentos([]);if(!inicializandoSessao)encerrarCarregamentoInicial();loginScreen.hidden=true;dashboard.hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('mfa-screen').hidden=true;recoverScreen.hidden=tela!=='recover';resetScreen.hidden=tela!=='reset'}
 let resetMfaVerificado=false,resetMfaFator=null;
 async function prepararRecuperacao(){
  marcarRecuperacao();exibirTelaAuth('reset');
@@ -448,7 +448,45 @@ function configurarFontesFormulario(atual=''){
  el.value=valores.get(normalizar(atual))??'';
 }
 for(const [prefix,view] of [['','resumo'],['credito-','credito'],['invest-','investimentos']]){const botao=document.querySelector('[data-view="'+view+'"] [data-warning]');botao.dataset.prefix=prefix;botao.addEventListener('click',()=>{const ativo=botao.getAttribute('aria-pressed')==='true';botao.setAttribute('aria-pressed',String(!ativo));if(prefix==='credito-')atualizarCredito(dados);else if(prefix==='invest-')atualizarInvestimentos(dados);else atualizar()})}
-function renderizarPagamentos(registros){const grupos=new Map();for(const m of registros){if(normalizar(m.tipo_movimentacao)!=='saida')continue;const nome=(m.forma_pagamento||'').trim()||'Não informado',chave=normalizar(nome);if(!grupos.has(chave))grupos.set(chave,{nome,valor:0});grupos.get(chave).valor+=Number(m.valor)||0}const itens=[...grupos.values()].sort((a,b)=>b.valor-a.valor),total=itens.reduce((s,g)=>s+g.valor,0);let p=0;const faixas=itens.map((g,i)=>{const inicio=p;p+=total?g.valor/total*100:0;return coresGraficoPagamentos[indiceCorPagamento(normalizar(g.nome))]+' '+inicio+'% '+p+'%'});document.getElementById('payment-donut').style.background=total?'conic-gradient('+faixas.join(',')+')':'#303b4c';document.getElementById('payment-total').textContent=moeda(total);document.getElementById('payment-legend').innerHTML=itens.length?itens.map((g,i)=>'<div class="legend-item"><span class="legend-swatch csp-cor-'+indiceCorPagamento(normalizar(g.nome))+'"></span><span class="legend-name">'+escapar(g.nome)+'</span><span class="legend-value">'+moeda(g.valor)+'</span><span class="legend-pct">'+(total?Math.round(g.valor/total*100):0)+'%</span></div>').join(''):'<span class="csp-texto-muted">Nenhuma saída no período.</span>'}
+/* Ranking de valores por forma de pagamento: a maior barra representa o maior valor. */
+function calcularRankingPagamentos(registros){
+ const grupos=new Map();
+ for(const m of registros){
+  if(normalizar(m.tipo_movimentacao)!=='saida')continue;
+  const nome=String(m.forma_pagamento||'').trim()||'Não informado',chave=normalizar(nome);
+  if(!grupos.has(chave))grupos.set(chave,{nome,chave,valor:0});
+  grupos.get(chave).valor+=Number(m.valor)||0;
+ }
+ const itens=[...grupos.values()].sort((a,b)=>b.valor-a.valor);
+ const total=itens.reduce((s,g)=>s+g.valor,0),maior=Math.max(0,itens[0]?.valor||0);
+ return {itens,total,maior,principais:itens.slice(0,5),outras:itens.slice(5)};
+}
+function larguraRankingPagamento(valor,maior){return maior>0?Math.max(0,Math.min(100,valor/maior*100)):0}
+function linhaRankingPagamento(g,total,maior){
+ const item=document.createElement('div'),linha=document.createElement('div'),nome=document.createElement('span'),valor=document.createElement('strong'),pct=document.createElement('span'),trilho=document.createElement('div'),barra=document.createElement('div');
+ item.className='payment-ranking-item';linha.className='payment-ranking-row';
+ nome.className='categoria-nome';nome.textContent=g.nome;
+ valor.className='categoria-valor';valor.textContent=moeda(g.valor);
+ pct.className='categoria-percentual';pct.textContent=percentualCategoria(g.valor,total);
+ linha.append(nome,valor,pct);
+ trilho.className='payment-ranking-track';trilho.setAttribute('aria-hidden','true');
+ barra.className='payment-ranking-bar';
+ barra.style.width=larguraRankingPagamento(g.valor,maior)+'%';
+ barra.style.backgroundColor=coresGraficoPagamentos[indiceCorPagamento(g.chave)];
+ trilho.append(barra);item.append(linha,trilho);return item;
+}
+function renderizarPagamentos(registros){
+ const r=calcularRankingPagamentos(registros);
+ const legenda=document.getElementById('payment-legend'),outras=document.getElementById('payment-outras'),lista=document.getElementById('payment-outras-lista');
+ document.getElementById('payment-total').textContent=moeda(r.total);
+ legenda.replaceChildren();lista.replaceChildren();outras.open=false;outras.hidden=!r.outras.length;
+ for(const g of r.principais)legenda.append(linhaRankingPagamento(g,r.total,r.maior));
+ for(const g of r.outras)lista.append(linhaRankingPagamento(g,r.total,r.maior));
+ const restante=r.outras.reduce((s,g)=>s+g.valor,0);
+ document.getElementById('payment-outras-info').textContent=r.outras.length+(r.outras.length===1?' forma':' formas')+' · '+percentualCategoria(restante,r.total)+' do total';
+ document.getElementById('payment-outras-total').textContent=moeda(restante);
+ if(!r.itens.length){const msg=document.createElement('span');msg.className='csp-texto-muted';msg.textContent='Nenhuma saída no período.';legenda.append(msg);}
+}
 
 // Limpar filtros da seção ativa e restaurar o mês atual.
 for(const prefix of ['','credito-','invest-']){

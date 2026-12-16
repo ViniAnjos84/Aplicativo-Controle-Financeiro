@@ -792,7 +792,7 @@ button.categoria-linha:focus-visible,.categorias-outras summary:focus-visible{ou
 .categorias-outras-texto{display:grid;gap:3px;flex:1;min-width:0}
 .categorias-outras-texto strong{font-size:13px;font-weight:600;color:#d7dfeb}
 .categorias-outras-texto small{font-size:11px;color:var(--muted)}
-#categorias-outras-total{font-size:13px;white-space:nowrap}
+#categorias-outras-total,#c-categorias-outras-total,.ranking-outras-total{font-size:13px;white-space:nowrap}
 .categorias-seta{flex-shrink:0;color:#aeb9c9;transition:transform .18s ease}
 .categorias-outras[open] .categorias-seta{transform:rotate(180deg)}
 .categorias-outras-lista{padding-top:8px}
@@ -806,3 +806,19 @@ button.categoria-linha:focus-visible,.categorias-outras summary:focus-visible{ou
 }
 @media(max-width:360px){.categoria-linha{gap:5px;grid-template-columns:8px minmax(0,1fr) auto 37px;font-size:12px}.categoria-cor{width:8px;height:8px}.categorias-centro small,.categorias-centro span{font-size:10px}.categorias-outras summary{gap:6px;padding:10px 7px}}
 @media(prefers-reduced-motion:reduce){.categoria-fatia,button.categoria-linha,.categorias-seta{transition:none}.categorias-outras[open] .categorias-outras-lista{animation:none}}
+
+/* Ranking horizontal de pagamentos; usa as mesmas cores do gráfico temporal. */
+.payment-ranking{max-width:780px;margin:0 auto;padding:18px 0 4px}
+.payment-ranking-total{display:flex;flex-direction:column;align-items:center;gap:3px;margin:4px 0 24px}
+.payment-ranking-total small{color:var(--muted);font-size:12px}
+.payment-ranking-total strong{font-size:25px;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.payment-ranking-list{display:grid;gap:16px}
+.payment-ranking-item{display:grid;gap:7px;min-width:0}
+.payment-ranking-row{display:grid;grid-template-columns:minmax(0,1fr) auto 43px;gap:10px;align-items:center}
+.payment-ranking-track{height:10px;border-radius:20px;background:#253040;overflow:hidden}
+.payment-ranking-bar{height:100%;border-radius:inherit;transform-origin:left;animation:payment-ranking-preencher .35s ease-out both}
+@keyframes payment-ranking-preencher{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.payment-ranking .categorias-outras{margin-top:18px;padding-top:14px}
+.payment-ranking .categorias-outras-lista{gap:16px;padding-top:16px}
+@media(max-width:360px){.payment-ranking-row{gap:6px;grid-template-columns:minmax(0,1fr) auto 37px;font-size:12px}.payment-ranking-total strong{font-size:22px}}
+@media(prefers-reduced-motion:reduce){.payment-ranking-bar{animation:none}}
