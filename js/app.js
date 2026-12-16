@@ -8,21 +8,46 @@ let inicializandoSessao=true;
 const telaSessao=document.getElementById("session-loading");
 function encerrarCarregamentoInicial(){telaSessao.hidden=true;document.documentElement.classList.remove('session-reload');}
 function erroInicializacao(){document.documentElement.classList.remove('session-reload');telaSessao.hidden=false;document.getElementById("session-spinner").hidden=true;document.getElementById("session-loading-message").textContent="Não foi possível verificar sua sessão. Verifique a conexão e tente novamente.";document.getElementById("session-retry").hidden=false;}
-document.getElementById("session-retry").addEventListener("click",()=>location.reload());
-function mostrarLogin(){limparFiltroGraficoPagamentos();limparHistoricosExtras();limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
-async function prosseguirAposMfa(usuario){
- const {data,error}=await cliente.auth.getUser();
- if(error)throw error;
- if(!data.user)throw new Error('Sessão inválida.');
- if(data.user.app_metadata?.must_change_password===true){
-  loginScreen.hidden=true;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;
-  document.getElementById('first-password-screen').hidden=false;
-  document.getElementById('first-password-form').reset();
-  document.getElementById('first-password-error').textContent='';
-  document.getElementById('first-password').focus();
-  return;
+// Reutiliza o skeleton após o MFA, sem mudar o fluxo da abertura inicial.
+async function comCarregamentoPainel(acao){
+ const interativo=!inicializandoSessao;
+ const geracao=geracaoMfa;
+ if(interativo){
+  document.getElementById('session-spinner').hidden=false;
+  document.getElementById('session-retry').hidden=true;
+  document.getElementById('session-loading-message').textContent='Verificando sua sessão...';
+  document.documentElement.classList.add('session-reload');
+  telaSessao.hidden=false;
  }
- await carregarPainel(data.user);
+ try{
+  await acao(geracao);
+  if(interativo&&geracao===geracaoMfa&&document.documentElement.classList.contains('session-reload'))encerrarCarregamentoInicial();
+ }catch(erro){
+  if(!interativo)throw erro;
+  if(geracao!==geracaoMfa||recuperandoSenha)return;
+  loginScreen.hidden=true;dashboard.hidden=true;
+  for(const id of ['mfa-screen','recover-screen','reset-screen','first-password-screen'])document.getElementById(id).hidden=true;
+  erroInicializacao();
+ }
+}
+document.getElementById("session-retry").addEventListener("click",()=>location.reload());
+function mostrarLogin(){if(!inicializandoSessao)encerrarCarregamentoInicial();limparFiltroGraficoPagamentos();limparHistoricosExtras();limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
+async function prosseguirAposMfa(usuario){
+ await comCarregamentoPainel(async geracao=>{
+  const {data,error}=await cliente.auth.getUser();
+  if(geracao!==geracaoMfa||recuperandoSenha)return;
+  if(error)throw error;
+  if(!data.user)throw new Error('Sessão inválida.');
+  if(data.user.app_metadata?.must_change_password===true){
+   loginScreen.hidden=true;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;
+   document.getElementById('first-password-screen').hidden=false;
+   document.getElementById('first-password-form').reset();
+   document.getElementById('first-password-error').textContent='';
+   document.getElementById('first-password').focus();
+   return;
+  }
+  await carregarPainel(data.user,geracao);
+ });
 }
 document.getElementById('first-password-form').addEventListener('submit',async evento=>{
  evento.preventDefault();
@@ -44,7 +69,8 @@ document.getElementById('first-password-form').addEventListener('submit',async e
   if(data.user?.app_metadata?.must_change_password===true)throw new Error('A alteração não foi confirmada pelo servidor. Tente novamente.');
   document.getElementById('first-password-screen').hidden=true;
   document.getElementById('first-password-form').reset();
-  await carregarPainel(data.user);
+  if(!data.user)throw new Error('Sessão inválida.');
+  await comCarregamentoPainel(geracao=>carregarPainel(data.user,geracao));
  }catch(erro){aviso.textContent=erro.message||'Não foi possível trocar a senha.'}
  finally{botao.disabled=false}
 });
@@ -121,14 +147,30 @@ function atualizar(){const filtrados=filtrarIntervalo(dados,anoEl.value,document
  const historico=filtrarPendentes(filtrados,'');document.getElementById('contagem').textContent=`${historico.length} ${historico.length===1?'registro':'registros'}`;
  historicoResumo=historico;paginaHistorico=1;renderizarHistoricoResumo();
  renderizarGrafico(filtrados);renderizarBarrasResumo(filtrados);renderizarFluxoMensal(dados.filter(m=>opcaoSelecionada('categoria',normalizar(m.categoria||'Sem categoria'))&&filtrarExtras(m,'')),anoEl.value,document.getElementById('fim').value);renderizarPagamentos(filtrados);atualizarCredito(dados);atualizarInvestimentos(dados)}
-async function carregarPainel(usuario){document.getElementById('user-email').textContent=usuario.email||'';document.getElementById('credit-user-email').textContent=usuario.email||'';document.getElementById('invest-user-email').textContent=usuario.email||'';dados=await buscarMovimentacoes(cliente);await carregarPagamentos();await carregarFontes();await atualizarBackupMfa();await carregarPreferenciasSaldo(usuario);configurarAnos();atualizar();mostrarPainel();if(inicializandoSessao&&document.documentElement.classList.contains('session-reload'))encerrarCarregamentoInicial();await solicitarSaldoAtual()}
+async function carregarPainel(usuario,geracao=geracaoMfa){
+ const vigente=()=>geracao===geracaoMfa&&!recuperandoSenha;
+ if(!vigente())return;
+ document.getElementById('user-email').textContent=usuario.email||'';
+ document.getElementById('credit-user-email').textContent=usuario.email||'';
+ document.getElementById('invest-user-email').textContent=usuario.email||'';
+ const registros=await buscarMovimentacoes(cliente);
+ if(!vigente())return;
+ dados=registros;
+ await carregarPagamentos();if(!vigente())return;
+ await carregarFontes();if(!vigente())return;
+ await atualizarBackupMfa();if(!vigente())return;
+ await carregarPreferenciasSaldo(usuario);if(!vigente())return;
+ configurarAnos();atualizar();mostrarPainel();
+ if(document.documentElement.classList.contains('session-reload'))encerrarCarregamentoInicial();
+ await solicitarSaldoAtual();
+}
 // A sessão criada pelo link de recuperação não deve abrir o painel nem iniciar o MFA.
 const chaveRecuperacao='controle-financeiro:recuperacao';
 let recuperandoSenha=/(?:[?#&])type=recovery(?:[&#]|$)/.test(location.href)||sessionStorage.getItem(chaveRecuperacao)==='1';
 function marcarRecuperacao(){recuperandoSenha=true;sessionStorage.setItem(chaveRecuperacao,'1');}
 function encerrarRecuperacao(){recuperandoSenha=false;sessionStorage.removeItem(chaveRecuperacao);resetMfaVerificado=false;resetMfaFator=null;limparUrlRecuperacao();}
 const recoverScreen=document.getElementById('recover-screen'),resetScreen=document.getElementById('reset-screen');
-function exibirTelaAuth(tela){loginScreen.hidden=true;dashboard.hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('mfa-screen').hidden=true;recoverScreen.hidden=tela!=='recover';resetScreen.hidden=tela!=='reset'}
+function exibirTelaAuth(tela){if(!inicializandoSessao)encerrarCarregamentoInicial();loginScreen.hidden=true;dashboard.hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('mfa-screen').hidden=true;recoverScreen.hidden=tela!=='recover';resetScreen.hidden=tela!=='reset'}
 let resetMfaVerificado=false,resetMfaFator=null;
 async function prepararRecuperacao(){
  marcarRecuperacao();exibirTelaAuth('reset');
