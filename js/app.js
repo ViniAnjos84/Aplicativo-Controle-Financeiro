@@ -60,7 +60,7 @@ async function comCarregamentoPainel(acao){
  }
 }
 document.getElementById("session-retry").addEventListener("click",()=>location.reload());
-function mostrarLogin(){invalidarFormularioMovimentacao();if(!inicializandoSessao)encerrarCarregamentoInicial();limparGraficoFrequenciaPagamentos();limparHistoricosExtras();limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
+function mostrarLogin(){invalidarFormularioMovimentacao();if(!inicializandoSessao)encerrarCarregamentoInicial();limparGraficoCategorias();limparGraficoFrequenciaPagamentos();limparHistoricosExtras();limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
 async function prosseguirAposMfa(usuario){
  await comCarregamentoPainel(async geracao=>{
   const {data,error}=await cliente.auth.getUser();
@@ -199,7 +199,7 @@ let recuperandoSenha=/(?:[?#&])type=recovery(?:[&#]|$)/.test(location.href)||ses
 function marcarRecuperacao(){recuperandoSenha=true;sessionStorage.setItem(chaveRecuperacao,'1');}
 function encerrarRecuperacao(){recuperandoSenha=false;sessionStorage.removeItem(chaveRecuperacao);resetMfaVerificado=false;resetMfaFator=null;limparUrlRecuperacao();}
 const recoverScreen=document.getElementById('recover-screen'),resetScreen=document.getElementById('reset-screen');
-function exibirTelaAuth(tela){invalidarFormularioMovimentacao();if(!inicializandoSessao)encerrarCarregamentoInicial();loginScreen.hidden=true;dashboard.hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('mfa-screen').hidden=true;recoverScreen.hidden=tela!=='recover';resetScreen.hidden=tela!=='reset'}
+function exibirTelaAuth(tela){invalidarFormularioMovimentacao();limparGraficoCategorias();if(!inicializandoSessao)encerrarCarregamentoInicial();loginScreen.hidden=true;dashboard.hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('mfa-screen').hidden=true;recoverScreen.hidden=tela!=='recover';resetScreen.hidden=tela!=='reset'}
 let resetMfaVerificado=false,resetMfaFator=null;
 async function prepararRecuperacao(){
  marcarRecuperacao();exibirTelaAuth('reset');

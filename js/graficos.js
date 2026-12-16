@@ -1,4 +1,107 @@
-function renderizarGrafico(dados){const grupos=agruparCategorias(dados),total=grupos.reduce((s,[,v])=>s+v,0),cores=['#8489ff','#48d7ad','#ffb45d','#ff8195','#7bc2ff','#c69eff','#d5cf76'];document.getElementById('total-gastos').textContent=moeda(total);let pos=0;const faixas=grupos.map(([,v],i)=>{const ini=pos;pos+=v/total*100;return `${cores[i%cores.length]} ${ini}% ${pos}%`});document.getElementById('donut').style.background=faixas.length?`conic-gradient(${faixas.join(',')})`:'#303b4c';document.getElementById('legenda').innerHTML=grupos.length?grupos.map(([nome,valor],i)=>`<div class="legend-item"><span class="legend-swatch csp-cor-${i%cores.length}"></span><span class="legend-name">${escapar(nome)}</span><span class="legend-value">${moeda(valor)}</span><span class="legend-pct">${Math.round(valor/total*100)}%</span></div>`).join(''):'<span class="csp-texto-muted">Nenhuma saída neste período.</span>'}
+/* Gastos por categoria: resumo das cinco maiores, sem agregar outras na meia rosca. */
+const paletaCategorias=['#8489ff','#48d7ad','#ffb45d','#ff8195','#7bc2ff','#c69eff','#d5cf76','#da78bf','#ec895a','#63b8a6','#a3b95e','#8399ca','#d2a584','#929da9','#ba91e0','#e3c96e'];
+const coresCategorias=new Map();
+let resumoCategorias=null,categoriaAtiva=null;
+function calcularResumoCategorias(grupos){
+ const categorias=grupos.map(([nome,valor])=>({nome,valor:Number(valor)})).filter(g=>Number.isFinite(g.valor)).sort((a,b)=>b.valor-a.valor);
+ const principais=categorias.slice(0,5),outras=categorias.slice(5);
+ const soma=itens=>itens.reduce((s,g)=>s+g.valor,0);
+ return {principais,outras,total:soma(categorias),totalPrincipais:soma(principais),totalOutras:soma(outras)};
+}
+function caminhoMeiaRosca(inicio,fim){
+ if(!(fim>inicio))return '';
+ const a=Math.PI*inicio,b=Math.PI*fim;
+ const x=t=>160-115*Math.cos(t),y=t=>139-115*Math.sin(t);
+ const intervalo=b-a,folga=Math.min(.012,intervalo*.15);
+ const p=a+folga,q=b-folga;
+ return 'M'+x(p).toFixed(4)+' '+y(p).toFixed(4)+' A115 115 0 0 1 '+x(q).toFixed(4)+' '+y(q).toFixed(4);
+}
+function corCategoria(nome){
+ if(!coresCategorias.has(nome)){
+  const i=coresCategorias.size;
+  coresCategorias.set(nome,paletaCategorias[i]||'hsl('+Math.round((i*137.508)%360)+' 66% 66%)');
+ }
+ return coresCategorias.get(nome);
+}
+function percentualCategoria(valor,total){
+ return (total>0?valor/total*100:0).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+}
+function linhaCategoria(g,i,total,principal){
+ const linha=document.createElement(principal?'button':'div');
+ linha.className='categoria-linha';
+ if(principal){
+  linha.type='button';linha.dataset.categoriaIndice=String(i);linha.setAttribute('aria-pressed','false');
+ }
+ const cor=document.createElement('span'),nome=document.createElement('span'),valor=document.createElement('strong'),pct=document.createElement('span');
+ cor.className='categoria-cor';cor.style.backgroundColor=principal?g.cor:'#66768d';
+ nome.className='categoria-nome';nome.textContent=g.nome;
+ valor.className='categoria-valor';valor.textContent=moeda(g.valor);
+ pct.className='categoria-percentual';pct.textContent=percentualCategoria(g.valor,total);
+ linha.append(cor,nome,valor,pct);
+ return linha;
+}
+function atualizarSelecaoCategoria(){
+ const r=resumoCategorias;
+ const selecionada=r?.principais.find(g=>g.nome===categoriaAtiva);
+ document.getElementById('categorias-centro-titulo').textContent=selecionada?.nome||'Total de gastos';
+ document.getElementById('total-gastos').textContent=moeda(selecionada?.valor??r?.total??0);
+ const detalhe=document.getElementById('categorias-centro-detalhe');
+ detalhe.textContent=selecionada?percentualCategoria(selecionada.valor,r.total)+' do total':r?.principais.length?(r.principais.length===1?'1 principal categoria':r.principais.length+' principais categorias'):'';
+ detalhe.style.color=selecionada?.cor||'';
+ for(const el of document.querySelectorAll('#donut [data-categoria-indice],#legenda [data-categoria-indice]')){
+  const ativa=!!selecionada&&r.principais[Number(el.dataset.categoriaIndice)]?.nome===selecionada.nome;
+  el.setAttribute('aria-pressed',String(ativa));
+  el.classList.toggle('categoria-ativa',ativa);
+  if(el.namespaceURI==='http://www.w3.org/2000/svg')el.classList.toggle('categoria-atenuada',!!selecionada&&!ativa);
+ }
+}
+function selecionarCategoria(indice){
+ const g=resumoCategorias?.principais[indice];if(!g)return;
+ categoriaAtiva=categoriaAtiva===g.nome?null:g.nome;atualizarSelecaoCategoria();
+}
+function renderizarGrafico(dados){
+ const r=calcularResumoCategorias(agruparCategorias(dados));
+ for(const g of r.principais)g.cor=corCategoria(g.nome);
+ resumoCategorias=r;categoriaAtiva=null;
+ const svg=document.getElementById('donut'),legenda=document.getElementById('legenda'),lista=document.getElementById('categorias-outras-lista'),outras=document.getElementById('categorias-outras');
+ svg.replaceChildren();legenda.replaceChildren();lista.replaceChildren();
+ outras.open=false;outras.hidden=!r.outras.length;
+ const ns='http://www.w3.org/2000/svg';
+ const fundo=document.createElementNS(ns,'path');
+ fundo.setAttribute('d','M45 139 A115 115 0 0 1 275 139');fundo.setAttribute('stroke','#303b4c');fundo.setAttribute('stroke-width','31');fundo.setAttribute('fill','none');
+ svg.append(fundo);
+ const totalArco=r.principais.reduce((s,g)=>s+Math.max(0,g.valor),0);
+ let acumulado=0;
+ r.principais.forEach((g,i)=>{
+  const proporcao=totalArco>0?Math.max(0,g.valor)/totalArco:0;
+  if(proporcao>0){
+   const fatia=document.createElementNS(ns,'path');
+   fatia.setAttribute('d',caminhoMeiaRosca(acumulado,Math.min(1,acumulado+proporcao)));
+   fatia.setAttribute('stroke',g.cor);fatia.setAttribute('fill','none');fatia.setAttribute('class','categoria-fatia');
+   fatia.setAttribute('data-categoria-indice',String(i));fatia.setAttribute('role','button');fatia.setAttribute('tabindex','0');fatia.setAttribute('aria-pressed','false');
+   fatia.setAttribute('aria-label',g.nome+' · '+moeda(g.valor)+' · '+percentualCategoria(g.valor,r.total));
+   svg.append(fatia);acumulado+=proporcao;
+  }
+  legenda.append(linhaCategoria(g,i,r.total,true));
+ });
+ for(const g of r.outras)lista.append(linhaCategoria(g,0,r.total,false));
+ document.getElementById('categorias-outras-info').textContent=r.outras.length+(r.outras.length===1?' categoria':' categorias')+' · '+percentualCategoria(r.totalOutras,r.total)+' do total';
+ document.getElementById('categorias-outras-total').textContent=moeda(r.totalOutras);
+ document.getElementById('categorias-cobertura').textContent=r.principais.length&&r.total>0?(r.principais.length===1?'A maior categoria representa ':('As '+r.principais.length+' maiores representam '))+percentualCategoria(r.totalPrincipais,r.total)+' dos gastos':'Nenhuma saída com valor neste período.';
+ if(!r.principais.length){const msg=document.createElement('span');msg.className='csp-texto-muted';msg.textContent='Nenhuma saída neste período.';legenda.append(msg);}
+ atualizarSelecaoCategoria();
+}
+for(const host of [document.getElementById('donut'),document.getElementById('legenda')]){
+ host.addEventListener('click',e=>{const el=e.target.closest('[data-categoria-indice]');if(el)selecionarCategoria(Number(el.dataset.categoriaIndice))});
+}
+document.getElementById('donut').addEventListener('keydown',e=>{
+ if(e.key!=='Enter'&&e.key!==' ')return;
+ const el=e.target.closest('[data-categoria-indice]');if(!el)return;
+ e.preventDefault();selecionarCategoria(Number(el.dataset.categoriaIndice));
+});
+function limparGraficoCategorias(){
+ coresCategorias.clear();renderizarGrafico([]);resumoCategorias=null;categoriaAtiva=null;
+}
 
 let geracaoFluxoSaldo=0;
 async function renderizarFluxoMensal(registros,anoSelecionado,fim){

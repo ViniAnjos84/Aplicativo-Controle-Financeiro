@@ -761,3 +761,48 @@
  0%{transform:scale(1);opacity:.6}
  100%{transform:scale(1.6);opacity:0}
 }
+
+/* Meia rosca de categorias: layout próprio, sem afetar as demais roscas. */
+.categorias-area{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:24px;padding:24px 0 4px}
+.categorias-visual{min-width:0;width:100%;max-width:360px;justify-self:center}
+.categorias-meia-rosca{position:relative;width:100%}
+.categorias-meia-rosca svg{display:block;width:100%;height:auto;overflow:visible}
+.categoria-fatia{stroke-width:31;cursor:pointer;outline:none;transition:stroke-width .18s ease,opacity .18s ease;touch-action:manipulation}
+.categoria-fatia.categoria-ativa,.categoria-fatia:focus-visible{stroke-width:38}
+.categoria-fatia.categoria-atenuada{opacity:.22}
+.categorias-centro{position:absolute;inset:48% 22% 7%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;text-align:center;pointer-events:none;min-width:0}
+.categorias-centro small{max-width:100%;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.categorias-centro strong{max-width:100%;font-size:clamp(14px,2.4vw,22px);white-space:nowrap;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.categorias-centro span{font-size:11px;color:var(--muted);white-space:nowrap}
+.categorias-cobertura{font-size:12px;color:var(--muted);margin:2px 0 0;text-align:center}
+.categorias-listas{min-width:0}
+.categorias-legenda,.categorias-outras-lista{display:grid;gap:3px}
+.categoria-linha{display:grid;grid-template-columns:10px minmax(0,1fr) auto 43px;align-items:center;gap:8px;min-height:40px;width:100%;padding:8px 6px;text-align:left;font:inherit;color:var(--text);background:transparent;border:1px solid transparent;border-radius:8px}
+button.categoria-linha{cursor:pointer;transition:background .18s ease,border-color .18s ease}
+button.categoria-linha.categoria-ativa{background:#26334b;border-color:#465477}
+button.categoria-linha:focus-visible,.categorias-outras summary:focus-visible{outline:2px solid #888dff;outline-offset:2px}
+.categoria-cor{width:10px;height:10px;border-radius:3px}
+.categoria-nome{color:#c8d0dd;min-width:0;overflow-wrap:anywhere}
+.categoria-valor,.categoria-percentual{white-space:nowrap;font-variant-numeric:tabular-nums}
+.categoria-valor{font-weight:650}
+.categoria-percentual{font-size:11px;color:var(--muted);text-align:right}
+.categorias-outras{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.categorias-outras summary{display:flex;align-items:center;gap:9px;list-style:none;cursor:pointer;background:#1d293b;border:1px solid #354052;border-radius:9px;padding:11px 10px}
+.categorias-outras summary::-webkit-details-marker{display:none}
+.categorias-outras-texto{display:grid;gap:3px;flex:1;min-width:0}
+.categorias-outras-texto strong{font-size:13px;font-weight:600;color:#d7dfeb}
+.categorias-outras-texto small{font-size:11px;color:var(--muted)}
+#categorias-outras-total{font-size:13px;white-space:nowrap}
+.categorias-seta{flex-shrink:0;color:#aeb9c9;transition:transform .18s ease}
+.categorias-outras[open] .categorias-seta{transform:rotate(180deg)}
+.categorias-outras-lista{padding-top:8px}
+.categorias-outras[open] .categorias-outras-lista{animation:categorias-revelar .2s ease-out both}
+@keyframes categorias-revelar{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:900px){
+ .categorias-area{grid-template-columns:minmax(0,1fr);gap:16px;padding-top:18px}
+ .categorias-visual{max-width:340px}
+ .categorias-centro strong{font-size:clamp(14px,5vw,22px)}
+ .categorias-listas{border-top:1px solid var(--line);padding-top:8px}
+}
+@media(max-width:360px){.categoria-linha{gap:5px;grid-template-columns:8px minmax(0,1fr) auto 37px;font-size:12px}.categoria-cor{width:8px;height:8px}.categorias-centro small,.categorias-centro span{font-size:10px}.categorias-outras summary{gap:6px;padding:10px 7px}}
+@media(prefers-reduced-motion:reduce){.categoria-fatia,button.categoria-linha,.categorias-seta{transition:none}.categorias-outras[open] .categorias-outras-lista{animation:none}}
