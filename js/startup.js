@@ -1,24 +1,71 @@
 'use strict';
 
 function prepararAberturaPwa(win, doc) {
-  const instalado = win.matchMedia('(display-mode: standalone)').matches;
-  if (!instalado || !/\bAndroid\b/i.test(win.navigator.userAgent)) return;
+  if (!win.matchMedia('(display-mode: standalone)').matches ||
+      !/\bAndroid\b/i.test(win.navigator.userAgent)) return;
   const raiz = doc.documentElement;
   raiz.classList.add('pwa-android');
-  // A marca identifica o documento/contexto, não é uma credencial.
-  // Recargas e restaurações da mesma janela não devem repetir a onda.
-  try {
-    const tipo = win.performance.getEntriesByType('navigation')[0]?.type;
-    const chave = 'controle-financeiro:pwa-abertura';
-    const anterior = win.sessionStorage.getItem(chave);
-    win.sessionStorage.setItem(chave, '1');
-    if (tipo === 'navigate' && anterior === null &&
-        !win.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      raiz.classList.add('pwa-onda-inicial');
-    }
-  } catch (_) {
-    // Se não for possível distinguir a abertura, usar a validação sem efeito.
+
+  // A marca antiga no sessionStorage podia sobreviver ao encerramento do PWA.
+  // Recargas, histórico e restauração de documento descartado não animam.
+  const tipo = win.performance.getEntriesByType?.('navigation')[0]?.type;
+  if (tipo !== 'navigate' || doc.wasDiscarded ||
+      win.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  raiz.classList.add('pwa-onda-inicial');
+  let agendada = false;
+  let encerrada = false;
+  let timer;
+  let observador;
+  const limpar = () => {
+    encerrada = true;
+    win.clearTimeout(timer);
+    raiz.classList.remove('pwa-onda-inicial', 'pwa-onda-ativa');
+    doc.removeEventListener('visibilitychange', aoMudarVisibilidade);
+    win.removeEventListener('pagehide', limpar);
+    observador?.disconnect();
+  };
+  const telaAtiva = () => {
+    const tela = doc.getElementById('session-loading');
+    const retry = doc.getElementById('session-retry');
+    return tela && !tela.hidden && retry && retry.hidden;
+  };
+  const agendar = () => {
+    if (encerrada || agendada || doc.hidden) return;
+    if (!telaAtiva()) { limpar(); return; }
+    agendada = true;
+    // Dois frames para pintar a camada inicial; a breve folga é só visual.
+    // A autenticação não espera por frames, timer ou fim da animação.
+    win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
+      if (encerrada || doc.hidden || !telaAtiva()) { limpar(); return; }
+      timer = win.setTimeout(() => {
+        if (encerrada || doc.hidden || !telaAtiva()) { limpar(); return; }
+        raiz.classList.add('pwa-onda-ativa');
+        const onda = doc.querySelector('.session-launch-wave');
+        if (onda) onda.addEventListener('animationend', limpar, {once:true});
+        else limpar();
+      }, 120);
+    }));
+  };
+  function aoMudarVisibilidade() {
+    if (doc.hidden && agendada) limpar();
+    else if (!doc.hidden) agendar();
   }
+  const iniciar = () => {
+    if (encerrada || !telaAtiva()) { limpar(); return; }
+    const tela = doc.getElementById('session-loading');
+    const retry = doc.getElementById('session-retry');
+    if (win.MutationObserver) {
+      observador = new win.MutationObserver(() => { if (!telaAtiva()) limpar(); });
+      observador.observe(tela, {attributes:true, attributeFilter:['hidden']});
+      observador.observe(retry, {attributes:true, attributeFilter:['hidden']});
+    }
+    doc.addEventListener('visibilitychange', aoMudarVisibilidade);
+    agendar();
+  };
+  win.addEventListener('pagehide', limpar, {once:true});
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', iniciar, {once:true});
+  else iniciar();
 }
 
 prepararAberturaPwa(window, document);

@@ -528,23 +528,27 @@
 .pwa-android .session-loading-content button{background:#101827;color:#fff}
 @media(prefers-reduced-motion:no-preference){
   .pwa-android.pwa-onda-inicial .session-launch-wave{
-    display:block;position:absolute;inset:0 0 48px;
+    display:block;position:absolute;inset:0;
     z-index:1;background:#101827;pointer-events:none;
-    animation:session-wave-rise .65s cubic-bezier(.45,0,.3,1) both
+    transform:translateY(0)
   }
   .pwa-android.pwa-onda-inicial .session-launch-wave svg{
     display:block;position:absolute;top:calc(100% - 1px);
     left:0;width:100%;height:64px
   }
-  .pwa-android.pwa-onda-inicial .session-loading-content{
-    animation:session-wave-reveal .42s ease-out .12s both
+  .pwa-android.pwa-onda-inicial .session-loading-content{opacity:0}
+  .pwa-android.pwa-onda-inicial.pwa-onda-ativa .session-launch-wave{
+    animation:session-wave-rise .75s cubic-bezier(.45,0,.3,1) both
+  }
+  .pwa-android.pwa-onda-inicial.pwa-onda-ativa .session-loading-content{
+    animation:session-wave-reveal .42s ease-out .20s both
   }
   /* Falhas de autenticação precisam aparecer imediatamente. */
   .pwa-android.pwa-onda-inicial .session-loading:has(#session-retry:not([hidden])) .session-launch-wave{
-    display:none;animation:none
+    display:none!important;animation:none!important
   }
   .pwa-android.pwa-onda-inicial .session-loading:has(#session-retry:not([hidden])) .session-loading-content{
-    animation:none;opacity:1
+    animation:none!important;opacity:1!important
   }
 }
 @keyframes session-wave-rise{
