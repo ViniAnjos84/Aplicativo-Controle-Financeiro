@@ -2,7 +2,7 @@
 
 // Cache exclusivo desta instalação e versão.
 const PREFIX = 'controle-financeiro:' + self.registration.scope + ':';
-const CACHE = PREFIX + 'v9';
+const CACHE = PREFIX + 'v10';
 const OFFLINE = new URL('offline.html', self.registration.scope).href;
 const STATIC = new Set([
   "js/vendor/supabase.js",
@@ -18,7 +18,8 @@ const STATIC = new Set([
   "js/app.js?v=42",
   "js/audio-ui.js?v=3",
   "js/pwa.js?v=1",
-  "css/style.css?v=45",
+  "js/startup.js?v=1",
+  "css/style.css?v=46",
   "manifest.webmanifest",
   "icons/icon-192.png",
   "icons/icon-512.png",

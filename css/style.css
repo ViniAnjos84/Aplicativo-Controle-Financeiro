@@ -515,3 +515,40 @@
 
 /* Inicialização da sessão */
 .session-loading{min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#101827;color:#e5e7eb;padding:24px;text-align:center}.session-loading[hidden]{display:none}.session-loading-content{display:flex;flex-direction:column;align-items:center;gap:16px}.session-loading-content h1{font-size:24px;margin:0}.session-loading-content p{color:#a0aec0;margin:0}.session-spinner{width:28px;height:28px;border:3px solid #303b50;border-top-color:#818cf8;border-radius:50%;animation:session-spin .8s linear infinite}.session-spinner[hidden]{display:none}.session-loading-content button{padding:10px 20px;border:0;border-radius:8px;background:#818cf8;color:#101827;font-weight:600;cursor:pointer}@keyframes session-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.session-spinner{animation:none}}
+
+/* PWA Android: transição visual de abertura, independente da autenticação. */
+.session-launch-wave{display:none}
+.pwa-android .session-loading{
+  position:fixed;inset:0;z-index:100;min-height:0;overflow:hidden;
+  background:#6366b5;color:#fff
+}
+.pwa-android .session-loading-content{position:relative;z-index:0}
+.pwa-android .session-loading-content p{color:#fff}
+.pwa-android .session-spinner{border-color:#ffffff42;border-top-color:#fff}
+.pwa-android .session-loading-content button{background:#101827;color:#fff}
+@media(prefers-reduced-motion:no-preference){
+  .pwa-android.pwa-onda-inicial .session-launch-wave{
+    display:block;position:absolute;inset:0 0 48px;
+    z-index:1;background:#101827;pointer-events:none;
+    animation:session-wave-rise .65s cubic-bezier(.45,0,.3,1) both
+  }
+  .pwa-android.pwa-onda-inicial .session-launch-wave svg{
+    display:block;position:absolute;top:calc(100% - 1px);
+    left:0;width:100%;height:64px
+  }
+  .pwa-android.pwa-onda-inicial .session-loading-content{
+    animation:session-wave-reveal .42s ease-out .12s both
+  }
+  /* Falhas de autenticação precisam aparecer imediatamente. */
+  .pwa-android.pwa-onda-inicial .session-loading:has(#session-retry:not([hidden])) .session-launch-wave{
+    display:none;animation:none
+  }
+  .pwa-android.pwa-onda-inicial .session-loading:has(#session-retry:not([hidden])) .session-loading-content{
+    animation:none;opacity:1
+  }
+}
+@keyframes session-wave-rise{
+  from{transform:translateY(0)}
+  to{transform:translateY(calc(-100% - 64px));visibility:hidden}
+}
+@keyframes session-wave-reveal{from{opacity:0}to{opacity:1}}
