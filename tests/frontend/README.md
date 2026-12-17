@@ -19,13 +19,15 @@ Os testes do banco continuam separados: `npm test --prefix supabase/tests`. O te
 
 ## Diálogos do aplicativo
 
-Execute também `node tests/frontend/dialogos.cjs` para verificar a lógica do componente sem Chromium. A suíte de navegador verifica confirmações e cancelamentos de cadastros, alteração de plano, MFA e atualização PWA, além de rejeitar qualquer diálogo JavaScript nativo. O consentimento de instalação emitido pelo próprio navegador não é personalizável.
+Execute também `node tests/frontend/dialogos.cjs` e `node tests/frontend/visuais-assinaturas.cjs` para verificar a lógica dos diálogos, textos, seleção e estado de renovação sem Chromium. A suíte de navegador verifica confirmações e cancelamentos de cadastros, alteração de plano, MFA e atualização PWA, além de rejeitar qualquer diálogo JavaScript nativo. O consentimento de instalação emitido pelo próprio navegador não é personalizável.
+
+A lista acumulada das verificações manuais das correções visuais está em [HOMOLOGACAO_VISUAL.md](HOMOLOGACAO_VISUAL.md).
 
 ## Homologação com o banco real (somente ambiente separado)
 
 1. Preparar um Supabase de homologação com as tabelas e funções de segurança já existentes (MFA/sessão válida/senha inicial), sem copiar dados pessoais desnecessários.
 2. Aplicar as quatro migrações em ordem e verificar as políticas e os advisors. Configurar Cron apenas depois de homologar, conforme `supabase/operacional/agendar_vencimentos.sql`.
-3. Em uma cópia local da branch, configurar a URL e a chave **publicável** de homologação em `js/config.js` e trocar a origem Supabase em `connect-src` da CSP do `index.html` pela origem de homologação. Nunca inserir credencial de serviço no frontend. Servir por localhost ou HTTPS. Em PWA instalada, testar atualização para o cache v25 ou usar instalação separada.
+3. Em uma cópia local da branch, configurar a URL e a chave **publicável** de homologação em `js/config.js` e trocar a origem Supabase em `connect-src` da CSP do `index.html` pela origem de homologação. Nunca inserir credencial de serviço no frontend. Servir por localhost ou HTTPS. Em PWA instalada, testar atualização para o cache v26 ou usar instalação separada.
 4. Entrar com MFA válido, abrir Planos e Configurações, conferir contadores do banco, simular administrativamente usuários Gratuito/Plus/Premium/Personalizável e excedentes em homologação.
 5. Testar troca de plano com modal obrigatório, expiração, logout/retorno, sessão MFA revogada, limite de 100 movimentações, edição/exclusão, e duas abas concorrentes. Confirmar que o bloqueio do banco continua efetivo mesmo ao alterar a interface.
 6. Não publicar esta branch na URL produtiva apontando para o banco antigo: sem as migrações, a verificação da assinatura falha de forma fechada. A produção continua intacta.

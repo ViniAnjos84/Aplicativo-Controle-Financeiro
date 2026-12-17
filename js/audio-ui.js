@@ -66,7 +66,7 @@
      if(!op.partes.length){status.textContent='Nenhum áudio foi capturado.';return}
      url=URL.createObjectURL(new Blob(op.partes,{type:gravador.mimeType||op.partes[0].type}));
      player.src=url;player.hidden=false;descartar.hidden=false;
-     status.textContent='Gravação concluída. Ouça ou descarte. Nada foi enviado e nenhuma franquia foi consumida.';
+     status.textContent='Gravação concluída. Ouça ou descarte. Nada foi enviado nem descontado do seu limite de áudios.';
     }catch(_){limparAudio();status.textContent='Erro ao finalizar a gravação.'}
     finally{atual=null;liberar(op);restaurarBotao()}
    };

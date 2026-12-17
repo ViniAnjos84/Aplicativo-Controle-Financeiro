@@ -893,3 +893,13 @@ button.categoria-linha:focus-visible,.categorias-outras summary:focus-visible{ou
 .app-dialog[data-perigo="true"] #app-dialog-confirm{background:#b6384b;border-color:#d85a6b;color:#fff}
 .app-dialog[data-perigo="true"] #app-dialog-confirm:hover{background:#c24456}
 @media(max-width:380px){.app-dialog{padding:20px}.app-dialog h2{font-size:19px}.app-dialog-actions{grid-template-columns:1fr 1fr}.app-dialog-actions button{padding:9px}}
+
+/* Espaçamento entre cadastros, orientações e estados de seleção. */
+.settings-panel{--settings-spacing:12px}
+.settings-panel .payment-list + .payment-help{margin:var(--settings-spacing) 0 0}
+#plano-uso-nota{white-space:pre-line}
+.assinatura-regularizar-grupo[data-limite-completo="true"] [data-selecao-contagem]{color:#c0c9d8;font-weight:650}
+.entry-dialog label.assinatura-regularizar-opcao:has(input:disabled:not(:checked)){
+ background:#20252e;border-color:#373d47;color:#9ba4b2;cursor:not-allowed
+}
+.assinatura-regularizar-opcao:has(input:disabled:not(:checked)) input{cursor:not-allowed;opacity:.7}
