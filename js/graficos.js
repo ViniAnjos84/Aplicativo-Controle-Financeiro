@@ -304,7 +304,7 @@ function calcularFrequenciaPagamentos(saidas,datas,diario,janela=5,hoje=new Date
   if(!/^\d{4}-\d{2}-\d{2}$/.test(dia)||dia>limite)continue;
   const i=indices.get(diario?dia:dia.slice(0,7));
   if(i===undefined)continue;
-  const nome=String(m.forma_pagamento||'').trim()||'Não informado',chave=normalizar(nome);
+  const nome=String(m.forma_pagamento||'').trim()||'Não informada',chave=normalizar(nome);
   if(!grupos.has(chave))grupos.set(chave,{chave,nome,totais:periodos.map(()=>0)});
   grupos.get(chave).totais[i]++;
  }
@@ -320,7 +320,7 @@ function prepararGraficoPagamentos(saidas,datas,diario){
  // A primeira associação acompanha a ordenação da rosca; depois a cor permanece estável na sessão.
  const totais=new Map();
  for(const m of saidas){
-  const chave=normalizar(String(m.forma_pagamento||'').trim()||'Não informado');
+  const chave=normalizar(String(m.forma_pagamento||'').trim()||'Não informada');
   totais.set(chave,(totais.get(chave)||0)+(Number(m.valor)||0));
  }
  for(const [chave] of [...totais].sort((a,b)=>b[1]-a[1]))indiceCorPagamento(chave);

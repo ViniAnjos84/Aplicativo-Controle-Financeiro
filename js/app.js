@@ -6,7 +6,7 @@ const anoEl=document.getElementById('ano'),categoriaEl=document.getElementById('
 let dados=[], cliente=null;
 let inicializandoSessao=true;
 const telaSessao=document.getElementById("session-loading");
-const modal=document.getElementById('entry-dialog'),formEntry=document.getElementById('entry-form');let editingId=null;
+const modal=document.getElementById('entry-dialog'),formEntry=document.getElementById('entry-form');let editingId=null,identificadorFormulario=null;
 // Feedback genérico: os estados de pendências e erro podem ser reutilizados pela IA.
 const feedbackMovimentacao=document.getElementById('movimentacao-feedback-dialog');
 const estadosFeedbackMovimentacao={
@@ -60,7 +60,7 @@ async function comCarregamentoPainel(acao){
  }
 }
 document.getElementById("session-retry").addEventListener("click",()=>location.reload());
-function mostrarLogin(){invalidarFormularioMovimentacao();if(!inicializandoSessao)encerrarCarregamentoInicial();limparGraficoCategorias();limparGraficoFrequenciaPagamentos();renderizarPagamentos([]);limparHistoricosExtras();limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
+function mostrarLogin(){limparAssinatura();invalidarFormularioMovimentacao();if(!inicializandoSessao)encerrarCarregamentoInicial();limparGraficoCategorias();limparGraficoFrequenciaPagamentos();renderizarPagamentos([]);limparHistoricosExtras();dados=[];limparSaldos();cancelarExclusaoLote();limparDadosMfa();loginScreen.hidden=false;dashboard.hidden=true;document.getElementById('mfa-screen').hidden=true;document.getElementById('recover-screen').hidden=true;document.getElementById('reset-screen').hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('login-password').value=''}
 async function prosseguirAposMfa(usuario){
  await comCarregamentoPainel(async geracao=>{
   const {data,error}=await cliente.auth.getUser();
@@ -109,7 +109,7 @@ document.getElementById('first-password-logout').addEventListener('click',async(
 function mostrarPainel(){loginScreen.hidden=true;dashboard.hidden=false}
 function configurarAnos(){const anos=[...new Set([...dados.map(m=>Number(m.data.slice(0,4))),new Date().getFullYear()])].sort((a,b)=>b-a);anoEl.innerHTML=anos.map(a=>`<option value="${a}">${a}</option>`).join('');anoEl.value=String(new Date().getFullYear());iniciarDatas('');configurarCredito(dados);configurarInvestimentos(dados);configurarCategorias();configurarFiltrosExtras()}
 function configurarCategorias(){
- const categorias=[...new Map(dados.map(m=>[normalizar(m.categoria||'Sem categoria'),m.categoria||'Sem categoria'])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR'));
+ const categorias=[...new Map(dados.map(m=>[normalizar(m.categoria||'Não informada'),m.categoria||'Não informada'])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR'));
  for(const id of ['categoria','credito-categoria']){
   const el=document.getElementById(id),selecionadas=valoresSelecionados(id);
   el.innerHTML='<option value="sistema:todas">Todas as categorias</option>'+categorias.map(([k,v])=>'<option value="'+escapar('valor:'+k)+'">'+escapar(v)+'</option>').join('');
@@ -171,25 +171,27 @@ function limparHistoricosExtras(){
  for(const e of historicosExtras.values()){e.registros=[];e.render=null;e.pagina=1;e.toggle.setAttribute('aria-expanded','false');e.toggle.querySelector('span').textContent='Mostrar histórico';e.conteudo.hidden=true;e.corpo.replaceChildren();e.mais.hidden=true}
 }
 
-function atualizar(){const filtrados=filtrarIntervalo(dados,anoEl.value,document.getElementById('inicio').value,document.getElementById('fim').value).filter(m=>(opcaoSelecionada('categoria',normalizar(m.categoria||'Sem categoria')))&&filtrarExtras(m,'')),resumo=calcularResumo(filtrados);
+function atualizar(){const filtrados=filtrarIntervalo(dados,anoEl.value,document.getElementById('inicio').value,document.getElementById('fim').value).filter(m=>(opcaoSelecionada('categoria',normalizar(m.categoria||'Não informada')))&&filtrarExtras(m,'')),resumo=calcularResumo(filtrados);
  for(const chave of ['entradas','saidas','credito','investimentos'])document.getElementById(chave).textContent=moeda(resumo[chave]);
  const historico=filtrarPendentes(filtrados,'');document.getElementById('contagem').textContent=`${historico.length} ${historico.length===1?'registro':'registros'}`;
  historicoResumo=historico;paginaHistorico=1;renderizarHistoricoResumo();
- renderizarGrafico(filtrados);renderizarBarrasResumo(filtrados);renderizarFluxoMensal(dados.filter(m=>opcaoSelecionada('categoria',normalizar(m.categoria||'Sem categoria'))&&filtrarExtras(m,'')),anoEl.value,document.getElementById('fim').value);renderizarPagamentos(filtrados);atualizarCredito(dados);atualizarInvestimentos(dados)}
+ renderizarGrafico(filtrados);renderizarBarrasResumo(filtrados);renderizarFluxoMensal(dados.filter(m=>opcaoSelecionada('categoria',normalizar(m.categoria||'Não informada'))&&filtrarExtras(m,'')),anoEl.value,document.getElementById('fim').value);renderizarPagamentos(filtrados);atualizarCredito(dados);atualizarInvestimentos(dados)}
 async function carregarPainel(usuario,geracao=geracaoMfa){
  const vigente=()=>geracao===geracaoMfa&&!recuperandoSenha;
  if(!vigente())return;
  document.getElementById('user-email').textContent=usuario.email||'';
  document.getElementById('credit-user-email').textContent=usuario.email||'';
  document.getElementById('invest-user-email').textContent=usuario.email||'';
+ definirUsuarioAssinatura(usuario,geracao);
+ if(!await atualizarEstadoAssinatura({forcar:true})||!vigente())return;
  const registros=await buscarMovimentacoes(cliente);
  if(!vigente())return;
  dados=registros;
- await carregarPagamentos();if(!vigente())return;
- await carregarFontes();if(!vigente())return;
  await atualizarBackupMfa();if(!vigente())return;
  await carregarPreferenciasSaldo(usuario);if(!vigente())return;
+ if(!await atualizarEstadoAssinatura({forcar:true})||!vigente())return;
  configurarAnos();atualizar();mostrarPainel();
+ assinaturaBloqueioAtivo=false;if(assinaturaDialog.open)assinaturaDialog.close();
  if(document.documentElement.classList.contains('session-reload'))encerrarCarregamentoInicial();
  await solicitarSaldoAtual();
 }
@@ -199,7 +201,7 @@ let recuperandoSenha=/(?:[?#&])type=recovery(?:[&#]|$)/.test(location.href)||ses
 function marcarRecuperacao(){recuperandoSenha=true;sessionStorage.setItem(chaveRecuperacao,'1');}
 function encerrarRecuperacao(){recuperandoSenha=false;sessionStorage.removeItem(chaveRecuperacao);resetMfaVerificado=false;resetMfaFator=null;limparUrlRecuperacao();}
 const recoverScreen=document.getElementById('recover-screen'),resetScreen=document.getElementById('reset-screen');
-function exibirTelaAuth(tela){invalidarFormularioMovimentacao();limparGraficoCategorias();renderizarPagamentos([]);if(!inicializandoSessao)encerrarCarregamentoInicial();loginScreen.hidden=true;dashboard.hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('mfa-screen').hidden=true;recoverScreen.hidden=tela!=='recover';resetScreen.hidden=tela!=='reset'}
+function exibirTelaAuth(tela){limparAssinatura();invalidarFormularioMovimentacao();limparGraficoCategorias();renderizarPagamentos([]);if(!inicializandoSessao)encerrarCarregamentoInicial();loginScreen.hidden=true;dashboard.hidden=true;document.getElementById('first-password-screen').hidden=true;document.getElementById('mfa-screen').hidden=true;recoverScreen.hidden=tela!=='recover';resetScreen.hidden=tela!=='reset'}
 let resetMfaVerificado=false,resetMfaFator=null;
 async function prepararRecuperacao(){
  marcarRecuperacao();exibirTelaAuth('reset');
@@ -310,7 +312,7 @@ document.getElementById('logout-button').addEventListener('click',async()=>{limp
 anoEl.addEventListener('change',()=>{ajustarAno('');atualizar()});for(const id of ['inicio','fim'])document.getElementById(id).addEventListener('change',()=>{sincronizarAno('',id);atualizar()});categoriaEl.addEventListener('change',atualizar);
 iniciar();
 
-function navegar(pagina){cancelarExclusaoLote();if(!['resumo','credito','investimentos','configuracoes','planos','relatorios'].includes(pagina))pagina='resumo';if(pagina!=='configuracoes'){for(const id of ['fonte-feedback','pagamento-feedback']){const aviso=document.getElementById(id);if(aviso){aviso.textContent='';aviso.style.color='';}}}document.querySelectorAll('[data-view]').forEach(el=>{el.hidden=el.dataset.view!==pagina});document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('active',el.dataset.page===pagina));if(pagina==='credito')atualizarCredito(dados);if(pagina==='investimentos')atualizarInvestimentos(dados);window.scrollTo(0,0)}
+function navegar(pagina){if(assinaturaUsuario&&!acessoAssinatura())return;cancelarExclusaoLote();if(!['resumo','credito','investimentos','configuracoes','planos','relatorios'].includes(pagina))pagina='resumo';if(pagina!=='configuracoes'){for(const id of ['fonte-feedback','pagamento-feedback','categoria-feedback']){const aviso=document.getElementById(id);if(aviso){aviso.textContent='';aviso.style.color='';}}}document.querySelectorAll('[data-view]').forEach(el=>{el.hidden=el.dataset.view!==pagina});document.querySelector('.audio-fab-container').hidden=!['resumo','credito','investimentos'].includes(pagina);document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('active',el.dataset.page===pagina));if(pagina==='credito')atualizarCredito(dados);if(pagina==='investimentos')atualizarInvestimentos(dados);window.scrollTo(0,0)}
 document.querySelectorAll('[data-page]').forEach(link=>link.addEventListener('click',e=>{e.preventDefault();const pagina=link.dataset.page;navegar(pagina);history.replaceState(null,'','#'+pagina)}));
 document.querySelectorAll('[data-mobile-settings]').forEach(link=>link.addEventListener('click',e=>{e.preventDefault();navegar('configuracoes');history.replaceState(null,'','#configuracoes')}));
 window.addEventListener('hashchange',()=>navegar(location.hash.slice(1)));
@@ -331,7 +333,19 @@ function iniciarDatas(prefix){const mes=String(new Date().getMonth()+1).padStart
 function ajustarAno(prefix){const ano=Number(document.getElementById(prefix+'ano').value),hoje=new Date(),mes=ano===hoje.getFullYear()?hoje.getMonth()+1:12;document.getElementById(prefix+'inicio').value=String(mes).padStart(2,'0');document.getElementById(prefix+'fim').value=String(mes).padStart(2,'0');for(const campo of ['inicio','fim'])montarSeletorMes(prefix+campo)}
 function sincronizarAno(prefix,id){const ini=document.getElementById(prefix+'inicio'),fim=document.getElementById(prefix+'fim');if(ini.value>fim.value){if(id==='inicio')fim.value=ini.value;else ini.value=fim.value}for(const campo of ['inicio','fim'])montarSeletorMes(prefix+campo)}
 
-function abrirFormulario(id=null){if(salvandoMovimentacao||dashboard.hidden)return;editingId=id;formEntry.reset();document.getElementById('entry-error').textContent='';document.getElementById('entry-title').textContent=id?'Editar movimentação':'Nova movimentação';const m=dados.find(r=>String(r.id)===String(id));formEntry.elements.namedItem('tipo_movimentacao').value=m?.tipo_movimentacao||'saida';for(const k of ['descricao','valor'])formEntry.elements.namedItem(k).value=m?.[k]??'';configurarCategoriaFormulario(m?.categoria||'');formEntry.elements.namedItem('data').value=m?.data||new Date().toLocaleDateString('en-CA');configurarPagamentosFormulario(m?.forma_pagamento||'');configurarFontesFormulario(m?.fonte_pagamento||'');modal.showModal()}
+function abrirFormulario(id=null){
+ if(salvandoMovimentacao||dashboard.hidden||!acessoAssinatura())return;
+ if(!id&&!permitirRecursoAssinatura('movimentacoes'))return;
+ editingId=id;identificadorFormulario=id?null:crypto.randomUUID();formEntry.reset();document.getElementById('entry-error').textContent='';document.getElementById('entry-title').textContent=id?'Editar movimentação':'Nova movimentação';
+ const m=dados.find(r=>String(r.id)===String(id)),originais=m?.vinculosOriginais||{};
+ formEntry.elements.namedItem('tipo_movimentacao').value=m?.tipo_movimentacao||'saida';
+ for(const k of ['descricao','valor'])formEntry.elements.namedItem(k).value=m?.[k]??'';
+ configurarCategoriaFormulario(originais.categoria||'');
+ formEntry.elements.namedItem('data').value=m?.data||new Date().toLocaleDateString('en-CA');
+ configurarPagamentosFormulario(originais.forma_pagamento||'');configurarFontesFormulario(originais.fonte_pagamento||'');
+ formEntry.elements.namedItem('categoria').required=!id;formEntry.elements.namedItem('forma_pagamento').required=!id;
+ modal.showModal();
+}
 document.querySelectorAll('[data-add]').forEach(b=>b.addEventListener('click',()=>abrirFormulario()));
 document.getElementById('entry-close').onclick=()=>{if(!salvandoMovimentacao)modal.close()};document.getElementById('entry-cancel').onclick=()=>{if(!salvandoMovimentacao)modal.close()};
 modal.addEventListener('cancel',e=>{if(salvandoMovimentacao)e.preventDefault()});
@@ -341,10 +355,16 @@ for(const b of document.querySelectorAll('[data-bulk-toggle]')){const painel=b.c
 document.addEventListener('click',e=>{const edit=e.target.closest('[data-edit]');if(edit)abrirFormulario(edit.dataset.edit)});
 document.getElementById('delete-cancel').onclick=()=>{deletingIds=[];document.getElementById('delete-dialog').close()};
 document.getElementById('delete-dialog').addEventListener('cancel',e=>{if(bulkBusy)e.preventDefault();else deletingIds=[]});
-async function recarregar(geracao=null){const registros=await buscarMovimentacoes(cliente);if(geracao!==null&&(geracao!==geracaoMfa||dashboard.hidden||recuperandoSenha))return;dados=registros;configurarCategorias();configurarFiltrosExtras();atualizar();atualizarCredito(dados);atualizarInvestimentos(dados)}
+async function recarregar(geracao=geracaoMfa){
+ const vigente=()=>geracao===geracaoMfa&&!dashboard.hidden&&!recuperandoSenha&&acessoAssinatura();
+ if(!vigente()||!await atualizarEstadoAssinatura({forcar:true})||!vigente())return false;
+ const registros=await buscarMovimentacoes(cliente);
+ if(!vigente())return false;
+ dados=registros;configurarCategorias();configurarFiltrosExtras();atualizar();atualizarCredito(dados);atualizarInvestimentos(dados);return true;
+}
 async function salvarMovimentacaoManual(e){
  e.preventDefault();
- if(salvandoMovimentacao||!modal.open||dashboard.hidden)return;
+ if(salvandoMovimentacao||!modal.open||dashboard.hidden||!acessoAssinatura())return;
  const save=document.getElementById('entry-save'),erroForm=document.getElementById('entry-error');
  const cancelar=document.getElementById('entry-cancel'),fechar=document.getElementById('entry-close');
  const geracao=geracaoMfa,id=editingId;
@@ -356,15 +376,23 @@ async function salvarMovimentacaoManual(e){
   const payload={};
   for(const k of ['tipo_movimentacao','descricao','valor','categoria','forma_pagamento','fonte_pagamento','data'])payload[k]=formEntry.elements.namedItem(k).value.trim();
   payload.categoria=document.getElementById('categoria-nova').hidden?formEntry.elements.namedItem('categoria').value.trim():document.getElementById('categoria-nova').value.trim();
-  if(!payload.categoria||payload.categoria.length>100)throw new Error('Informe uma categoria com até 100 caracteres.');
+  if((!id&&!payload.categoria)||payload.categoria.length>100)throw new Error('Informe uma categoria com até 100 caracteres.');
   payload.fonte_pagamento=payload.fonte_pagamento||null;payload.valor=Number(payload.valor);
   if(!Number.isFinite(payload.valor)||payload.valor<0)throw new Error('Valor inválido.');
   const {data:{user},error:authError}=await cliente.auth.getUser();
   if(!vigente())return;
   if(authError||!user)throw new Error('Sessão expirada. Entre novamente.');
   let query;
-  if(id)query=cliente.from('movimentacoes').update(payload).eq('id',id).eq('user_id',user.id).select('id');
-  else query=cliente.from('movimentacoes').insert({...payload,user_id:user.id}).select('id');
+  if(id){
+   // Não reescrever vínculos históricos bloqueados com a capitalização exibida na tela.
+   const anterior=dados.find(r=>String(r.id)===String(id))?.vinculosOriginais;
+   if(!anterior)throw new Error('Movimentação não encontrada.');
+   for(const k of ['categoria','forma_pagamento','fonte_pagamento'])if(String(payload[k]??'')===String(anterior[k]??'').trim())delete payload[k];
+   query=cliente.from('movimentacoes').update(payload).eq('id',id).eq('user_id',user.id).select('id');
+  }else{
+   if(!disponivelAssinatura('movimentacoes')){avisarLimiteAssinatura('movimentacoes');return}
+   query=cliente.from('movimentacoes').insert({...payload,user_id:user.id,identificador_operacao:identificadorFormulario}).select('id');
+  }
   tentativa=true;
   const {data:salvos,error}=await query;
   if(error)throw error;
@@ -373,7 +401,7 @@ async function salvarMovimentacaoManual(e){
   if(!vigente())return;
   modal.close();
   await recarregar(geracao);
-  if(!id&&vigente())mostrarFeedbackMovimentacao('sucesso',geracao);
+  if(!id&&vigente()&&acessoAssinatura())mostrarFeedbackMovimentacao('sucesso',geracao);
  }catch(err){
   if(!vigente())return;
   if(gravada){
@@ -381,14 +409,14 @@ async function salvarMovimentacaoManual(e){
    mostrarFeedbackMovimentacao('atualizacao',geracao);
   }else{
    erroForm.textContent=err.message||'Não foi possível salvar a movimentação.';
-   if(!id&&tentativa)mostrarFeedbackMovimentacao('erro',geracao);
+   if(tentativa){await atualizarEstadoAssinatura({forcar:true});if(vigente()&&!id){if(!disponivelAssinatura('movimentacoes'))avisarLimiteAssinatura('movimentacoes');else if(!disponivelAssinatura('categorias')&&/categoria/i.test(err.message||''))avisarLimiteAssinatura('categorias');else mostrarFeedbackMovimentacao('erro',geracao)}}
   }
  }finally{
   salvandoMovimentacao=false;save.disabled=cancelar.disabled=fechar.disabled=false;
  }
 }
 formEntry.addEventListener('submit',salvarMovimentacaoManual);
-document.getElementById('delete-confirm').onclick=async()=>{if(bulkBusy||!deletingIds.length)return;const ids=[...deletingIds],geracao=bulkGeneration,b=document.getElementById('delete-confirm'),cancel=document.getElementById('delete-cancel');bulkBusy=true;b.disabled=cancel.disabled=true;try{const {data:{user},error:authError}=await cliente.auth.getUser();if(authError||!user||geracao!==bulkGeneration)throw new Error('Sessão expirada.');const {data:removidos,error}=await cliente.from('movimentacoes').delete().in('id',ids).eq('user_id',user.id).select('id');if(error)throw error;const n=removidos?.length||0;deletingIds=[];if(geracao!==bulkGeneration)return;await recarregar();if(n!==ids.length){document.getElementById('delete-error').textContent=n+' de '+ids.length+' registros excluídos. Confira o histórico antes de tentar novamente.';return}cancelarExclusaoLote()}catch(e){if(geracao===bulkGeneration)document.getElementById('delete-error').textContent=e.message}finally{bulkBusy=false;b.disabled=cancel.disabled=false;document.querySelectorAll('[data-bulk-toggle]').forEach(el=>atualizarSelecaoLote(el.closest('.table-panel')))}};
+document.getElementById('delete-confirm').onclick=async()=>{if(bulkBusy||!deletingIds.length||!acessoAssinatura())return;const ids=[...deletingIds],geracao=bulkGeneration,b=document.getElementById('delete-confirm'),cancel=document.getElementById('delete-cancel');bulkBusy=true;b.disabled=cancel.disabled=true;try{const {data:{user},error:authError}=await cliente.auth.getUser();if(authError||!user||geracao!==bulkGeneration)throw new Error('Sessão expirada.');const {data:removidos,error}=await cliente.from('movimentacoes').delete().in('id',ids).eq('user_id',user.id).select('id');if(error)throw error;const n=removidos?.length||0;deletingIds=[];if(geracao!==bulkGeneration)return;await recarregar();if(geracao!==bulkGeneration||!acessoAssinatura())return;if(n!==ids.length){document.getElementById('delete-error').textContent=n+' de '+ids.length+' registros excluídos. Confira o histórico antes de tentar novamente.';return}cancelarExclusaoLote()}catch(e){if(geracao===bulkGeneration)document.getElementById('delete-error').textContent=e.message}finally{bulkBusy=false;b.disabled=cancel.disabled=false;document.querySelectorAll('[data-bulk-toggle]').forEach(el=>atualizarSelecaoLote(el.closest('.table-panel')))}};
 
 function configurarFiltrosExtras(){
  for(const prefix of ['','credito-','invest-']){
@@ -396,7 +424,7 @@ function configurarFiltrosExtras(){
    const el=document.getElementById(prefix+campo),anteriores=valoresSelecionados(prefix+campo);
    const valores=new Map();
    for(const m of dados){
-    const valor=(m[atributo]||'').trim(),chave=normalizar(valor);
+    const valor=(m[atributo]||(campo==='pagamento'?'Não informada':'')).trim(),chave=normalizar(valor);
     if(valor&&!valores.has('valor:'+chave))valores.set('valor:'+chave,valor);
    }
    if(campo==='fonte')valores.set('sistema:sem_fonte','Sem fonte informada');
@@ -409,43 +437,42 @@ function configurarFiltrosExtras(){
 }
 function filtrarExtras(m,prefix){
  return opcaoSelecionada(prefix+'tipo',normalizar(m.tipo_movimentacao))
-  &&opcaoSelecionada(prefix+'pagamento',normalizar(m.forma_pagamento))
+  &&opcaoSelecionada(prefix+'pagamento',normalizar(m.forma_pagamento||'Não informada'))
   &&opcaoSelecionada(prefix+'fonte',normalizar(m.fonte_pagamento||''),!normalizar(m.fonte_pagamento||''));
 }
 for(const prefix of ['','credito-','invest-']){const controls=document.getElementById(prefix+'filter-controls'),botao=document.querySelector('[aria-controls="'+controls.id+'"]');botao.addEventListener('click',()=>{const aberto=botao.getAttribute('aria-expanded')==='true';botao.setAttribute('aria-expanded',String(!aberto));botao.setAttribute('aria-label',aberto?'Mostrar filtros':'Ocultar filtros');botao.title=aberto?'Mostrar filtros':'Ocultar filtros';controls.hidden=aberto});for(const campo of ['tipo','pagamento','fonte'])montarMultiFiltro(prefix+campo)}
 
+// Valores ativos para novas movimentações. Em edição, o vínculo histórico permanece selecionável
+// somente no próprio registro, com seu valor original (inclusive quando bloqueado).
+function preencherVinculoFormulario(campo,ativos,atual='',rotulo){
+ const el=formEntry.elements.namedItem(campo);
+ const opcoes=new Map(ativos.map(v=>[normalizar(v),{valor:v,nome:v}]));
+ if(atual){
+  const chave=normalizar(atual),existe=opcoes.get(chave);
+  opcoes.set(chave,{valor:atual,nome:existe?.nome||atual+(editingId?' (histórico)':'')});
+ }
+ el.replaceChildren(new Option(rotulo,''));
+ for(const o of [...opcoes.values()].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')))el.append(new Option(o.nome,o.valor));
+ el.value=atual;
+}
 function configurarCategoriaFormulario(atual=''){
- const select=formEntry.elements.namedItem('categoria'),nomes=new Map();
- for(const m of dados){const v=(m.categoria||'').trim();if(v)nomes.set(normalizar(v),v)}
- if(atual&&!nomes.has(normalizar(atual)))nomes.set(normalizar(atual),atual);
- select.innerHTML='<option value="">Selecione uma categoria</option>'+ [...nomes.values()].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(v=>'<option value="'+escapar(v)+'">'+escapar(v)+'</option>').join('');
- select.value=nomes.get(normalizar(atual))||'';
- document.getElementById('categoria-nova').hidden=true;document.getElementById('categoria-nova').value='';
- select.hidden=false;select.required=true;document.getElementById('categoria-nova').required=false;const botao=document.getElementById('categoria-alternar');botao.textContent='+';botao.setAttribute('aria-label','Criar nova categoria');
+ const select=formEntry.elements.namedItem('categoria');
+ preencherVinculoFormulario('categoria',categoriasPersonalizadas.filter(c=>c.ativo).map(c=>c.nome),atual,'Selecione uma categoria');
+ const entrada=document.getElementById('categoria-nova');entrada.hidden=true;entrada.value='';entrada.required=false;
+ select.hidden=false;select.required=!editingId;const botao=document.getElementById('categoria-alternar');botao.textContent='+';botao.setAttribute('aria-label','Criar nova categoria');
 }
 document.getElementById('categoria-alternar').addEventListener('click',()=>{
  const select=formEntry.elements.namedItem('categoria'),input=document.getElementById('categoria-nova'),novo=input.hidden;
- input.hidden=!novo;select.hidden=novo;select.required=!novo;input.required=novo;
+ if(novo&&!permitirRecursoAssinatura('categorias'))return;
+ input.hidden=!novo;select.hidden=novo;select.required=!novo&&!editingId;input.required=novo;
  if(novo){input.value='';input.focus()}else input.value='';
  const b=document.getElementById('categoria-alternar');b.textContent=novo?'↩':'+';b.setAttribute('aria-label',novo?'Selecionar categoria existente':'Criar nova categoria');
 });
-function configurarPagamentosFormulario(atual='') {
- const el=formEntry.elements.namedItem('forma_pagamento');
- const valores=new Map();
- for(const nome of nomesPagamentos()) valores.set(normalizar(nome),nome);
- // Preserva o valor de movimentações antigas mesmo após a exclusão da opção.
- if(atual&&!valores.has(normalizar(atual))) valores.set(normalizar(atual),atual);
- const opcoes=[...valores.values()];
- el.innerHTML='<option value="">Selecione a forma de pagamento</option>'+opcoes.map(v=>'<option value="'+escapar(v)+'">'+escapar(v)+'</option>').join('');
- el.value=valores.get(normalizar(atual))||'';
+function configurarPagamentosFormulario(atual=''){
+ preencherVinculoFormulario('forma_pagamento',nomesPagamentos(),atual,'Selecione a forma de pagamento');
 }
-
 function configurarFontesFormulario(atual=''){
- const el=formEntry.elements.namedItem('fonte_pagamento');
- const valores=new Map(fontesPersonalizadas.map(f=>[normalizar(f.nome),f.nome]));
- if(atual&&!valores.has(normalizar(atual)))valores.set(normalizar(atual),atual);
- el.innerHTML='<option value="">Sem fonte informada</option>'+[...valores.values()].map(v=>'<option value="'+escapar(v)+'">'+escapar(v)+'</option>').join('');
- el.value=valores.get(normalizar(atual))??'';
+ preencherVinculoFormulario('fonte_pagamento',fontesPersonalizadas.filter(f=>f.ativo).map(f=>f.nome),atual,'Sem fonte informada');
 }
 for(const [prefix,view] of [['','resumo'],['credito-','credito'],['invest-','investimentos']]){const botao=document.querySelector('[data-view="'+view+'"] [data-warning]');botao.dataset.prefix=prefix;botao.addEventListener('click',()=>{const ativo=botao.getAttribute('aria-pressed')==='true';botao.setAttribute('aria-pressed',String(!ativo));if(prefix==='credito-')atualizarCredito(dados);else if(prefix==='invest-')atualizarInvestimentos(dados);else atualizar()})}
 /* Ranking de valores por forma de pagamento: a maior barra representa o maior valor. */
@@ -453,7 +480,7 @@ function calcularRankingPagamentos(registros){
  const grupos=new Map();
  for(const m of registros){
   if(normalizar(m.tipo_movimentacao)!=='saida')continue;
-  const nome=String(m.forma_pagamento||'').trim()||'Não informado',chave=normalizar(nome);
+  const nome=String(m.forma_pagamento||'').trim()||'Não informada',chave=normalizar(nome);
   if(!grupos.has(chave))grupos.set(chave,{nome,chave,valor:0});
   grupos.get(chave).valor+=Number(m.valor)||0;
  }

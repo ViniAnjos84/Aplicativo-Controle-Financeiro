@@ -15,7 +15,7 @@ const mfaCodigo=document.getElementById('mfa-code');
 const mfaBotao=document.getElementById('mfa-submit');
 
 function exibirMfa(modo){
-  loginScreen.hidden=true;dashboard.hidden=true;mfaScreen.hidden=false;
+  limparAssinatura();loginScreen.hidden=true;dashboard.hidden=true;mfaScreen.hidden=false;
   mfaErro.textContent='';mfaCodigo.value='';
   const cadastro=modo==='enroll';
   mfaTitulo.textContent=cadastro?'Proteja sua conta':'Verificação em duas etapas';

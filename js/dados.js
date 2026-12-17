@@ -12,5 +12,5 @@ async function buscarMovimentacoes(cliente) {
     registros.push(...data);
     if (data.length < tamanho) break;
   }
-  return registros.map(m => ({...m, descricao:titulo(m.descricao),categoria:titulo(m.categoria),forma_pagamento:titulo(m.forma_pagamento),fonte_pagamento:m.fonte_pagamento?titulo(m.fonte_pagamento):null}));
+  return registros.map(m => ({...m, vinculosOriginais:{categoria:m.categoria,forma_pagamento:m.forma_pagamento,fonte_pagamento:m.fonte_pagamento}, descricao:titulo(m.descricao),categoria:titulo(m.categoria),forma_pagamento:titulo(m.forma_pagamento),fonte_pagamento:m.fonte_pagamento?titulo(m.fonte_pagamento):null}));
 }
