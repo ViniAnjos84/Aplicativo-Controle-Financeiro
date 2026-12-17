@@ -875,3 +875,21 @@ button.categoria-linha:focus-visible,.categorias-outras summary:focus-visible{ou
 .settings-panel p[data-erro="false"]{color:var(--green)}
 
 .audio-fab-container[hidden]{display:none!important}
+
+/* Confirmações e edição de nomes: mesma identidade dos modais do aplicativo. */
+.app-dialog{width:min(440px,calc(100% - 32px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);margin:auto;padding:24px;border:1px solid #354052;border-radius:16px;background:var(--panel);color:var(--text);box-shadow:0 22px 65px #0008;overflow:auto}
+.app-dialog::backdrop{background:#080b12cc}
+.app-dialog form{display:flex;flex-direction:column;gap:14px}
+.app-dialog h2{margin:0;font-size:21px;line-height:1.3;font-weight:750;overflow-wrap:anywhere}
+.app-dialog #app-dialog-message{margin:0;color:#b6c1d1;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.app-dialog [hidden]{display:none!important}
+.app-dialog #app-dialog-field{display:grid;gap:7px}
+.app-dialog #app-dialog-label{font-size:13px;font-weight:650}
+.app-dialog #app-dialog-input{font-size:16px;min-height:46px}
+.app-dialog #app-dialog-error{margin:0;font-size:12px;color:var(--red);overflow-wrap:anywhere}
+.app-dialog #app-dialog-error:empty{display:none}
+.app-dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.app-dialog-actions button{min-height:46px;line-height:1.35;overflow-wrap:anywhere}
+.app-dialog[data-perigo="true"] #app-dialog-confirm{background:#b6384b;border-color:#d85a6b;color:#fff}
+.app-dialog[data-perigo="true"] #app-dialog-confirm:hover{background:#c24456}
+@media(max-width:380px){.app-dialog{padding:20px}.app-dialog h2{font-size:19px}.app-dialog-actions{grid-template-columns:1fr 1fr}.app-dialog-actions button{padding:9px}}

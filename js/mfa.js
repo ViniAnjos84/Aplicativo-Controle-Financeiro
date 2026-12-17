@@ -102,7 +102,7 @@ function limparCadastroReserva(){
  document.getElementById('backup-mfa-secret').textContent='';
  document.getElementById('backup-mfa-form').reset();
 }
-function limparDadosMfa(){geracaoMfa++;ocultarMfa();limparCadastroReserva();}
+function limparDadosMfa(){cancelarDialogoApp();geracaoMfa++;ocultarMfa();limparCadastroReserva();}
 function mensagemBackup(texto,erro=false){
  const el=document.getElementById('backup-mfa-message');
  el.textContent=texto;el.style.color=erro?'var(--red)':'var(--green)';
@@ -155,27 +155,36 @@ async function atualizarBackupMfa(){
 }
 async function removerAutenticador(factorId,nome,botao){
  if(backupMfaPendente){mensagemBackup('Conclua ou cancele o cadastro em andamento antes de remover um autenticador.',true);return;}
- const {data:nivel,error:erroNivel}=await cliente.auth.mfa.getAuthenticatorAssuranceLevel();
- if(erroNivel){mensagemBackup(erroNivel.message,true);return;}
- if(nivel.currentLevel!=='aal2'){mensagemBackup('Faça login novamente com um autenticador para gerenciar seus dispositivos.',true);return;}
- const {data:fatores,error:erroFatores}=await cliente.auth.mfa.listFactors();
- if(erroFatores){mensagemBackup(erroFatores.message,true);return;}
- const ativos=(fatores.totp||[]).filter(f=>f.status==='verified');
- if(ativos.length<=1){mensagemBackup('O último autenticador não pode ser removido.',true);await atualizarBackupMfa();return;}
- if(!ativos.some(f=>f.id===factorId)){mensagemBackup('Este autenticador não está mais ativo. Atualizando lista.',true);await atualizarBackupMfa();return;}
- if(!window.confirm('Tem certeza que deseja remover "'+nome+'"? Você não poderá mais usar seus códigos para entrar na conta.'))return;
- botao.disabled=true;mensagemBackup('');
+ const geracao=geracaoMfa;
+ const vigente=()=>geracao===geracaoMfa&&!recuperandoSenha&&!dashboard.hidden;
+ botao.disabled=true;
  try{
+  const {data:nivel,error:erroNivel}=await cliente.auth.mfa.getAuthenticatorAssuranceLevel();
+  if(!vigente())return;
+  if(erroNivel)throw erroNivel;
+  if(nivel.currentLevel!=='aal2')throw new Error('Faça login novamente com um autenticador para gerenciar seus dispositivos.');
+  const {data:fatores,error:erroFatores}=await cliente.auth.mfa.listFactors();
+  if(!vigente())return;
+  if(erroFatores)throw erroFatores;
+  const ativos=(fatores.totp||[]).filter(f=>f.status==='verified');
+  if(ativos.length<=1){mensagemBackup('O último autenticador não pode ser removido.',true);await atualizarBackupMfa();return;}
+  if(!ativos.some(f=>f.id===factorId)){mensagemBackup('Este autenticador não está mais ativo. Atualizando lista.',true);await atualizarBackupMfa();return;}
+  if(await abrirDialogoApp({titulo:'Remover autenticador?',mensagem:'Você não poderá mais usar os códigos de “'+nome+'” para entrar na conta.',confirmar:'Remover',perigo:true})!==true)return;
+  if(!vigente()||backupMfaPendente)return;
+  mensagemBackup('');
   const {data:atual,error:erroAtual}=await cliente.auth.mfa.listFactors();
+  if(!vigente()||backupMfaPendente)return;
   if(erroAtual)throw erroAtual;
   const restantes=(atual.totp||[]).filter(f=>f.status==='verified');
   if(restantes.length<=1||!restantes.some(f=>f.id===factorId))
    throw new Error('Não é possível remover o último autenticador ativo.');
   const {error}=await cliente.auth.mfa.unenroll({factorId});
+  if(!vigente())return;
   if(error)throw error;
   await atualizarBackupMfa();
-  mensagemBackup('Autenticador removido com sucesso. Você pode cadastrar outro dispositivo.');
- }catch(e){mensagemBackup(e.message||'Não foi possível remover o autenticador.',true);botao.disabled=false;}
+  if(vigente())mensagemBackup('Autenticador removido com sucesso. Você pode cadastrar outro dispositivo.');
+ }catch(e){if(vigente())mensagemBackup(e.message||'Não foi possível remover o autenticador.',true);}
+ finally{if(vigente()&&botao.isConnected)botao.disabled=false;}
 }
 async function cancelarBackupMfa(){
  const fator=backupMfaPendente;limparCadastroReserva();
