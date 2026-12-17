@@ -3,10 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node fundacao_planos_assinaturas.mjs && node controle_franquias.mjs && node regularizacao_cadastros.mjs",
+    "test": "node fundacao_planos_assinaturas.mjs && node controle_franquias.mjs && node regularizacao_cadastros.mjs && node ciclo_vida_assinaturas.mjs",
     "test:fundacao": "node fundacao_planos_assinaturas.mjs",
     "test:franquias": "node controle_franquias.mjs",
-    "test:adequacao": "node regularizacao_cadastros.mjs"
+    "test:adequacao": "node regularizacao_cadastros.mjs",
+    "test:ciclo": "node ciclo_vida_assinaturas.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",
