@@ -51,7 +51,7 @@ const fixture=function(scenario){
     return ok({regularizado:true});
    }
    if(name==='reativar_cadastro'){const arr=p.p_recurso==='categorias'?cats:p.p_recurso==='formas_adicionais'?formas:fontes;arr.find(c=>c.id===p.p_cadastro_id).ativo=true;return ok({reativado:true})}
-   if(name==='agendar_alteracao_assinatura'){contrato.cancelamento_agendado_em=p.p_destino==='gratuito'?fim:null;contrato.plano_agendado_id=p.p_destino==='plus'?'plano-plus':null;return ok({alterado:true})}
+   if(name==='agendar_alteracao_assinatura'){contrato.cancelamento_agendado_em=p.p_destino==='gratuito'?fim:null;contrato.plano_agendado_id=p.p_destino?'plano-'+p.p_destino:null;return ok({alterado:true})}
    return err('RPC inesperada '+name);
   },
   from(table){
@@ -104,6 +104,11 @@ async function run(){
   const p=await abrir('gratuito');await visible(p,'#planos-page');
   assert.equal(await p.locator('#plano-atual-nome').textContent(),'Gratuito');
   assert.equal(await p.locator('#planos-grid article').count(),4);
+  assert.equal(await p.locator('#plano-uso-titulo').textContent(),'Seus limites de uso');
+  assert.match(await p.locator('#planos-grid article').first().innerText(),/15 áudios por mês/);
+  assert.match(await p.locator('#plano-atual-ciclo').textContent(),/dia 1 de cada mês/);
+  assert.equal(await p.locator('#plano-atual-aviso').isHidden(),true);
+  assert.doesNotMatch(await p.locator('#planos-page').innerText(),/franquia/i);
   assert.match(await p.locator('#plano-uso-grid').innerText(),/2 \/ 15/);
   assert.match(await p.locator('#plano-uso-grid').innerText(),/8 \/ 100/);
   assert.equal(await p.locator('#planos-grid button:enabled').count(),0);
@@ -113,6 +118,9 @@ async function run(){
   if(process.env.STAGE5_SCREENSHOTS)await p.screenshot({path:process.env.STAGE5_SCREENSHOTS+'/planos-mobile.png',fullPage:true});
   await p.evaluate(()=>{location.hash='configuracoes'});await visible(p,'#categorias-settings');
   assert.match(await p.locator('#lista-categorias').innerText(),/Bloqueado/);
+  for(const lista of ['#lista-categorias','#lista-fontes']){
+   assert.ok(await p.locator(lista).evaluate(el=>el.nextElementSibling.getBoundingClientRect().top-el.getBoundingClientRect().bottom>=11));
+  }
   await p.locator('#lista-categorias li').filter({hasText:'antiga categoria'}).getByRole('button',{name:'Reativar'}).click();
   await visible(p,'#app-dialog');
   await p.locator('#app-dialog-confirm').click();
@@ -170,6 +178,8 @@ async function run(){
 
   const l=await abrir('limite','#resumo');await visible(l,'#resumo');
   await l.locator('#resumo [data-add]').first().click();await visible(l,'#assinatura-limite-dialog');
+  assert.match(await l.locator('#assinatura-limite-texto').textContent(),/limite de 100 movimentações/);
+  assert.doesNotMatch(await l.locator('#assinatura-limite-texto').textContent(),/franquia/i);
   await l.locator('#assinatura-limite-fechar').click();
   await l.locator('#audio-fab').click();await visible(l,'#assinatura-limite-dialog');
   await l.locator('#assinatura-limite-fechar').click();
@@ -191,6 +201,16 @@ async function run(){
   const boxes=x.locator('[data-grupo="categorias"] input');
   for(let i=0;i<10;i++)await boxes.nth(i).check();
   assert.equal(await boxes.nth(10).isDisabled(),true);
+  assert.match(await x.locator('[data-grupo="categorias"] [data-selecao-contagem]').textContent(),/Limite atingido/);
+  const bloqueado=await boxes.nth(10).evaluate(el=>getComputedStyle(el.parentElement).backgroundColor);
+  const escolhido=await boxes.first().evaluate(el=>getComputedStyle(el.parentElement).backgroundColor);
+  assert.notEqual(bloqueado,escolhido);
+  assert.equal(await boxes.nth(10).evaluate(el=>getComputedStyle(el.parentElement).cursor),'not-allowed');
+  await boxes.first().uncheck();
+  assert.equal(await boxes.nth(10).isEnabled(),true);
+  await boxes.first().check();
+  assert.equal(await boxes.nth(10).isDisabled(),true);
+  if(process.env.STAGE5_SCREENSHOTS)await x.screenshot({path:process.env.STAGE5_SCREENSHOTS+'/regularizacao-limite-mobile.png'});
   await x.locator('[data-grupo="formas_adicionais"] input').first().check();
   assert.equal(await x.locator('#assinatura-regularizar').isEnabled(),true);
   await x.locator('#assinatura-regularizar').click();await hidden(x,'#assinatura-bloqueio');await visible(x,'#resumo');
@@ -221,17 +241,34 @@ async function run(){
   assert.equal(await pr.evaluate(()=>__fixture.calls.includes('rpc:agendar_alteracao_assinatura')),false);
   await pr.getByRole('button',{name:'Agendar mudança'}).click();await visible(pr,'#app-dialog');
   await pr.locator('#app-dialog-confirm').click();await pr.waitForFunction(()=>document.querySelector('#plano-atual-aviso').textContent.includes('Plus'));
+  await visible(pr,'#movimentacao-feedback-dialog');assert.match(await pr.locator('#movimentacao-feedback-titulo').textContent(),/Mudança solicitada/);
+  assert.equal(await pr.locator('#plano-atual-ciclo').isHidden(),true);
+  assert.equal(await pr.locator('#plano-feedback').textContent(),'');
+  await pr.locator('#movimentacao-feedback-ok').click();await hidden(pr,'#movimentacao-feedback-dialog');
   await pr.getByRole('button',{name:'Revogar alteração'}).click();await visible(pr,'#app-dialog');
   await pr.locator('#app-dialog-confirm').click();await pr.waitForFunction(()=>document.querySelector('#plano-atual-aviso').hidden);
+  await visible(pr,'#movimentacao-feedback-dialog');assert.equal(await pr.locator('#movimentacao-feedback-titulo').textContent(),'Revogação solicitada');
+  assert.equal(await pr.locator('#plano-atual-ciclo').isVisible(),true);
+  assert.match(await pr.locator('#plano-atual-ciclo').textContent(),/Próxima renovação/);
+  if(process.env.STAGE5_SCREENSHOTS)await pr.screenshot({path:process.env.STAGE5_SCREENSHOTS+'/revogacao-sucesso.png'});
+  await pr.locator('#movimentacao-feedback-ok').click();await hidden(pr,'#movimentacao-feedback-dialog');
   await pr.getByRole('button',{name:'Cancelar renovação'}).click();await visible(pr,'#app-dialog');
   assert.match(await pr.locator('#app-dialog-message').textContent(),/Você manterá o plano atual até/);
   await pr.locator('#app-dialog-cancel').click();await hidden(pr,'#app-dialog');
   assert.equal(await pr.evaluate(()=>__fixture.contrato.cancelamento_agendado_em),null);
   await pr.getByRole('button',{name:'Cancelar renovação'}).click();await visible(pr,'#app-dialog');
   await pr.locator('#app-dialog-confirm').click();await pr.waitForFunction(()=>document.querySelector('#plano-atual-aviso').textContent.includes('Gratuito'));
+  await visible(pr,'#movimentacao-feedback-dialog');assert.equal(await pr.locator('#movimentacao-feedback-titulo').textContent(),'Cancelamento solicitado');
+  assert.equal(await pr.locator('#plano-atual-ciclo').isHidden(),true);
+  assert.equal(await pr.locator('#plano-atual-ciclo').textContent(),'');
+  assert.match(await pr.locator('#plano-atual-aviso').textContent(),/não será renovada/);
+  assert.equal(await pr.locator('#plano-uso-periodo').textContent().then(v=>v.includes('Renova em')),false);
+  assert.equal(await pr.evaluate(()=>__fixture.contrato.plano_agendado_id),'plano-gratuito');
+  await pr.locator('#movimentacao-feedback-ok').click();await hidden(pr,'#movimentacao-feedback-dialog');
   const t=await abrir('tolerancia','#planos');await visible(t,'#planos-page');
   assert.match(await t.locator('#plano-atual-tag').textContent(),/tolerância/);
-  assert.match(await t.locator('#plano-uso-periodo').textContent(),/sem renovação/);
+  assert.match(await t.locator('#plano-uso-periodo').textContent(),/aguardando pagamento/);
+  assert.equal(await t.locator('#plano-atual-ciclo').isHidden(),true);
   console.log('OK: assinatura paga, mudança agendada, revogação, cancelamento e tolerância');
   const antes=await pr.evaluate(()=>__fixture.calls.filter(c=>c==='rpc:agendar_alteracao_assinatura').length);
   await pr.getByRole('button',{name:'Revogar alteração'}).click();await visible(pr,'#app-dialog');

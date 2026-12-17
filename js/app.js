@@ -7,7 +7,7 @@ let dados=[], cliente=null;
 let inicializandoSessao=true;
 const telaSessao=document.getElementById("session-loading");
 const modal=document.getElementById('entry-dialog'),formEntry=document.getElementById('entry-form');let editingId=null,identificadorFormulario=null;
-// Feedback genérico: os estados de pendências e erro podem ser reutilizados pela IA.
+// Modal de resultado compartilhado com os fluxos de movimentações e assinaturas.
 const feedbackMovimentacao=document.getElementById('movimentacao-feedback-dialog');
 const estadosFeedbackMovimentacao={
  sucesso:{titulo:'Tudo certo!',mensagem:'Movimentação cadastrada com sucesso.',icone:'sucesso'},
@@ -16,8 +16,11 @@ const estadosFeedbackMovimentacao={
  atualizacao:{titulo:'Movimentação salva',mensagem:'A movimentação foi salva, mas não foi possível atualizar o painel. Atualize a página para conferir.',icone:'pendencias'}
 };
 function mostrarFeedbackMovimentacao(estado,geracao=geracaoMfa){
- if(geracao!==geracaoMfa||dashboard.hidden||recuperandoSenha||!Object.hasOwn(estadosFeedbackMovimentacao,estado))return false;
- const resultado=estadosFeedbackMovimentacao[estado];
+ if(!Object.hasOwn(estadosFeedbackMovimentacao,estado))return false;
+ return mostrarFeedbackApp(estadosFeedbackMovimentacao[estado],geracao);
+}
+function mostrarFeedbackApp(resultado,geracao=geracaoMfa){
+ if(geracao!==geracaoMfa||dashboard.hidden||recuperandoSenha)return false;
  feedbackMovimentacao.dataset.estado=resultado.icone;
  document.getElementById('movimentacao-feedback-titulo').textContent=resultado.titulo;
  document.getElementById('movimentacao-feedback-mensagem').textContent=resultado.mensagem;
