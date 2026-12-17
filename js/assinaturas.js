@@ -60,6 +60,7 @@ function permitirRecursoAssinatura(recurso){
  avisarLimiteAssinatura(recurso);return false;
 }
 function limparAssinatura(){
+ cancelarDialogoApp();
  assinaturaVersao++;assinaturaBloqueioAtivo=false;assinaturaEstado=null;assinaturaUsuario=null;assinaturaConsulta=null;assinaturaOcupada=false;
  clearTimeout(assinaturaTimer);assinaturaTimer=null;
  if(assinaturaDialog.open)assinaturaDialog.close();
@@ -104,6 +105,7 @@ async function consultarEstadoAssinatura(){
  throw new Error('A assinatura foi alterada durante a consulta.');
 }
 function suspenderPainelAssinatura(){
+ cancelarDialogoApp();
  dashboard.hidden=true;loginScreen.hidden=true;
  invalidarFormularioMovimentacao();cancelarExclusaoLote();limparSaldos();
  limparGraficoCategorias();limparGraficoFrequenciaPagamentos();limparHistoricosExtras();
@@ -213,16 +215,24 @@ async function agendarAssinatura(destino){
  if(assinaturaOcupada||!acessoAssinatura())return;
  const {contrato,franquias,catalogo}=assinaturaEstado,versao=assinaturaVersao;
  const nome=catalogo.find(p=>p.codigo===destino&&p.vigente)?.nome||destino;
- const msg=destino===null?'Revogar a alteração agendada?':destino==='gratuito'?'Cancelar a renovação? Você manterá o plano atual até '+dataHoraAssinatura(franquias.fim_ciclo)+'.':'Agendar a mudança para '+nome+' ao fim do ciclo? A mudança depende da confirmação do próximo pagamento.';
- if(!confirm(msg))return;
+ const dialogo=destino===null
+  ?{titulo:'Revogar alteração agendada?',mensagem:'A alteração agendada será desfeita. Seu plano atual será mantido.',confirmar:'Revogar alteração'}
+  :destino==='gratuito'
+   ?{titulo:'Cancelar renovação?',mensagem:'Você manterá o plano atual até '+dataHoraAssinatura(franquias.fim_ciclo)+'.',confirmar:'Cancelar renovação',cancelar:'Manter plano',perigo:true}
+   :{titulo:'Agendar mudança para '+nome+'?',mensagem:'A mudança ocorrerá ao fim do ciclo e depende da confirmação do próximo pagamento.',confirmar:'Agendar mudança'};
  assinaturaOcupada=true;
- assinaturaEl('plano-feedback').textContent='';
  try{
+  if(await abrirDialogoApp(dialogo)!==true)return;
+  const atual=assinaturaAtual();
+  if(versao!==assinaturaVersao||!acessoAssinatura()||dashboard.hidden||atual?.id!==contrato.id||
+   atual.status!==contrato.status||atual.plano_agendado_id!==contrato.plano_agendado_id||
+   atual.cancelamento_agendado_em!==contrato.cancelamento_agendado_em||assinaturaEstado.franquias.fim_ciclo!==franquias.fim_ciclo)return;
+  assinaturaEl('plano-feedback').textContent='';
   await respostaAssinatura(cliente.rpc('agendar_alteracao_assinatura',{p_assinatura:contrato.id,p_destino:destino}));
   if(versao!==assinaturaVersao)return;
   if(await atualizarEstadoAssinatura({forcar:true})&&versao===assinaturaVersao)assinaturaEl('plano-feedback').textContent='Solicitação atualizada.';
  }catch(e){if(versao===assinaturaVersao){const msg=e.message||'Não foi possível alterar a assinatura.';await atualizarEstadoAssinatura({forcar:true});if(versao===assinaturaVersao)assinaturaEl('plano-feedback').textContent=msg}}
- finally{if(versao===assinaturaVersao)assinaturaOcupada=false}
+ finally{if(versao===assinaturaVersao){assinaturaOcupada=false;if(assinaturaBloqueioAtivo)atualizarBotaoRegularizacao()}}
 }
 function renderizarCatalogoAssinatura(){
  const {contrato:c,plano,catalogo,franquias:f}=assinaturaEstado,host=assinaturaEl('planos-grid');

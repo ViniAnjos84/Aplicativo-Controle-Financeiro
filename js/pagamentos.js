@@ -53,19 +53,30 @@ let operacaoCadastro=null;
 async function alterarCadastro(config,cadastro,acao,nome=null){
  if(operacaoCadastro||!acessoAssinatura()||dashboard.hidden)return;
  if((acao==='adicionar'||acao==='reativar')&&!permitirRecursoAssinatura(config.recurso))return;
- if(acao==='renomear'){nome=prompt('Novo nome:',cadastro.nome);if(nome===null)return}
- if(acao==='excluir'&&!confirm('Excluir "'+cadastro.nome+'"? O vínculo será removido das movimentações que usam esse cadastro, mas os registros e valores serão preservados.'))return;
- if(acao==='reativar'&&!confirm('Reativar "'+cadastro.nome+'"? Será utilizada uma vaga do seu plano.'))return;
- const geracao=geracaoMfa,op={};operacaoCadastro=op;feedbackCadastro(config,'');
+ const geracao=geracaoMfa,idAssinatura=assinaturaAtual().id,op={};operacaoCadastro=op;
  const vigente=()=>geracao===geracaoMfa&&operacaoCadastro===op&&!recuperandoSenha;
  const form=document.getElementById(config.form),botao=form.querySelector('button[type="submit"]');
- botao.disabled=true;
+ let enviando=false;
  try{
+  const singular=config.singular.toLowerCase();
+  if(acao==='renomear'){
+   nome=await abrirDialogoApp({titulo:'Renomear '+singular,mensagem:'Informe o novo nome para este cadastro.',confirmar:'Salvar nome',entrada:{rotulo:'Novo nome',valor:cadastro.nome,maximo:100,validar:valor=>validarCadastro(config,valor,cadastro.id)}});
+   if(nome===null)return;
+  }
+  if(acao==='excluir'&&await abrirDialogoApp({titulo:'Excluir '+singular+'?',mensagem:'Ao excluir “'+cadastro.nome+'”, o vínculo será removido das movimentações que usam esse cadastro, mas os registros e valores serão preservados.',confirmar:'Excluir',perigo:true})!==true)return;
+  if(acao==='reativar'&&await abrirDialogoApp({titulo:'Reativar '+singular+'?',mensagem:'“'+cadastro.nome+'” voltará a estar disponível para novos registros. Será utilizada uma vaga do seu plano.',confirmar:'Reativar'})!==true)return;
+  if(!vigente()||!acessoAssinatura()||dashboard.hidden||assinaturaAtual()?.id!==idAssinatura)return;
+  if(cadastro){
+   const atual=cadastrosPara(config).find(c=>String(c.id)===String(cadastro.id));
+   if(!atual||atual.nome!==cadastro.nome||atual.ativo!==cadastro.ativo){feedbackCadastro(config,'O cadastro foi atualizado. Verifique e tente novamente.',true);return}
+  }
+  if((acao==='adicionar'||acao==='reativar')&&!permitirRecursoAssinatura(config.recurso))return;
+  enviando=true;feedbackCadastro(config,'');botao.disabled=true;
   const {data:{user},error:authError}=await cliente.auth.getUser();
-  if(!vigente())return;
+  if(!vigente()||!acessoAssinatura()||dashboard.hidden||assinaturaAtual()?.id!==idAssinatura)return;
   if(authError||!user||user.id!==assinaturaUsuario?.id)throw new Error('Faça login novamente.');
   if(acao==='reativar'){
-   await respostaAssinatura(cliente.rpc('reativar_cadastro',{p_assinatura_id:assinaturaAtual().id,p_recurso:config.recurso,p_cadastro_id:String(cadastro.id)}));
+   await respostaAssinatura(cliente.rpc('reativar_cadastro',{p_assinatura_id:idAssinatura,p_recurso:config.recurso,p_cadastro_id:String(cadastro.id)}));
   }else{
    let query;
    if(acao==='adicionar'){
@@ -92,7 +103,7 @@ async function alterarCadastro(config,cadastro,acao,nome=null){
    if(vigente()&&acessoAssinatura())feedbackCadastro(config,msg,true);
   }
  }finally{
-  if(operacaoCadastro===op){const sessaoVigente=vigente();operacaoCadastro=null;if(sessaoVigente&&acessoAssinatura())renderizarListaCadastro(config);else botao.disabled=!acessoAssinatura()||!disponivelAssinatura(config.recurso)}
+  if(operacaoCadastro===op){const sessaoVigente=vigente();operacaoCadastro=null;if(enviando){if(sessaoVigente&&acessoAssinatura())renderizarListaCadastro(config);else botao.disabled=!acessoAssinatura()||!disponivelAssinatura(config.recurso)}}
  }
 }
 for(const config of configuracoesCadastros)document.getElementById(config.form).addEventListener('submit',e=>{

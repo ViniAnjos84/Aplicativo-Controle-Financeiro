@@ -30,7 +30,7 @@ const fixture=function(scenario){
  const fim=contrato.tipo_ciclo==='calendario'?new Date(Date.UTC(ano,mes,1,3)).toISOString():new Date(Date.now()+86400000*20).toISOString();
  const inicio=contrato.tipo_ciclo==='calendario'?new Date(Date.UTC(ano,mes-1,1,3)).toISOString():new Date(Date.now()-86400000*10).toISOString();
  if(contrato.tipo_ciclo==='calendario')for(const p of catalog)if(['plus','premium'].includes(p.codigo))p.valor_centavos=null;
- const state={contrato,cats,formas,fontes,movs,calls:[],falha:scenario==='erro',movConsumo:scenario==='limite'?100:8,audioConsumo:scenario==='limite'?15:2,ultimoPayload:null,ultimoRegular:null,logout:false};
+ const state={contrato,cats,formas,fontes,movs,calls:[],falha:scenario==='erro',movConsumo:scenario==='limite'?100:8,audioConsumo:scenario==='limite'?15:2,ultimoPayload:null,ultimoRegular:null,logout:false,factors:[{id:'fator-teste',status:'verified'},{id:'fator-reserva',status:'verified'}]};
  window.__fixture=state;
  function grupo(cadastros,limite){const ativas=cadastros.filter(c=>c.ativo).length;return {limite,ativas,excedentes:limite===null?0:Math.max(0,ativas-limite),cadastros}}
  function adequacao(){const categorias=grupo(cats,contrato.limite_categorias),formas_adicionais=grupo(formas,contrato.limite_formas_adicionais),fontesG=grupo(fontes,contrato.limite_fontes);return {assinatura_id:id,plano_id:contrato.plano_id,categorias,formas_adicionais,fontes:fontesG,precisa_adequacao:[categorias,formas_adicionais,fontesG].some(g=>g.excedentes>0)}}
@@ -39,7 +39,7 @@ const fixture=function(scenario){
   categorias:a.categorias,formas_adicionais:a.formas_adicionais,fontes:a.fontes}}
  const ok=data=>({data,error:null}),err=message=>({data:null,error:{message}});
  const client={
-  auth:{getSession:async()=>ok({session:state.logout?null:{user}}),getUser:async()=>ok({user:state.logout?null:user}),onAuthStateChange:cb=>{state.authCb=cb},mfa:{getAuthenticatorAssuranceLevel:async()=>ok({currentLevel:'aal2'}),listFactors:async()=>ok({totp:[{id:'fator-teste',status:'verified'}]})},signOut:async()=>{state.logout=true;state.authCb?.('SIGNED_OUT');return ok({})}},
+  auth:{getSession:async()=>ok({session:state.logout?null:{user}}),getUser:async()=>ok({user:state.logout?null:user}),onAuthStateChange:cb=>{state.authCb=cb},mfa:{getAuthenticatorAssuranceLevel:async()=>ok({currentLevel:'aal2'}),listFactors:async()=>ok({totp:state.factors}),unenroll:async({factorId})=>{state.calls.push('mfa:unenroll');state.factors=state.factors.filter(f=>f.id!==factorId);return ok({})}},signOut:async()=>{state.logout=true;state.authCb?.('SIGNED_OUT');return ok({})}},
   async rpc(name,p={}){
    state.calls.push('rpc:'+name);
    if(name==='sincronizar_assinatura')return state.falha?err('Falha simulada'):ok(id);
@@ -94,7 +94,7 @@ async function run(){
   await context.addInitScript(fixture,scenario);
   const p=await context.newPage();pages.push(p);
   p.on('pageerror',e=>{console.error('Erro JS',scenario,e.message);process.exitCode=1});
-  p.on('dialog',d=>d.accept());
+  p.on('dialog',d=>{console.error('Diálogo nativo inesperado:',scenario,d.type());process.exitCode=1;void d.dismiss()});
   await p.goto(base+'/'+hash);
   return p;
  }
@@ -114,8 +114,47 @@ async function run(){
   await p.evaluate(()=>{location.hash='configuracoes'});await visible(p,'#categorias-settings');
   assert.match(await p.locator('#lista-categorias').innerText(),/Bloqueado/);
   await p.locator('#lista-categorias li').filter({hasText:'antiga categoria'}).getByRole('button',{name:'Reativar'}).click();
+  await visible(p,'#app-dialog');
+  await p.locator('#app-dialog-confirm').click();
   await p.waitForFunction(()=>__fixture.cats.find(c=>c.id==='cat-3').ativo);
   await p.waitForFunction(()=>document.querySelector('#categorias-contagem').textContent==='3 / 10 ativos');
+  const mercado=p.locator('#lista-categorias li').filter({hasText:'Mercado'});
+  await mercado.getByRole('button',{name:'Excluir'}).click();await visible(p,'#app-dialog');
+  assert.match(await p.locator('#app-dialog-message').textContent(),/registros e valores serão preservados/);
+  assert.equal(await p.locator('#app-dialog-cancel').evaluate(b=>document.activeElement===b),true);
+  assert.equal(await p.locator('#app-dialog').evaluate(d=>d.getBoundingClientRect().width<=innerWidth),true);
+  if(process.env.STAGE5_SCREENSHOTS)await p.screenshot({path:process.env.STAGE5_SCREENSHOTS+'/confirmacao-exclusao-mobile.png'});
+  await p.locator('#app-dialog-cancel').click();await hidden(p,'#app-dialog');
+  assert.equal(await p.evaluate(()=>__fixture.calls.includes('categorias:delete')),false);
+  await mercado.getByRole('button',{name:'Renomear'}).click();await visible(p,'#app-dialog');
+  await p.locator('#app-dialog-input').fill('');await p.locator('#app-dialog-confirm').click();
+  assert.match(await p.locator('#app-dialog-error').textContent(),/Informe um nome/);
+  await p.locator('#app-dialog-input').fill('Saúde');await p.locator('#app-dialog-confirm').click();
+  assert.match(await p.locator('#app-dialog-error').textContent(),/já está cadastrado/);
+  assert.equal(await p.evaluate(()=>__fixture.calls.includes('categorias:update')),false);
+  await p.locator('#app-dialog-input').fill('Supermercado');
+  if(process.env.STAGE5_SCREENSHOTS)await p.screenshot({path:process.env.STAGE5_SCREENSHOTS+'/renomear-mobile.png'});
+  await p.locator('#app-dialog-confirm').click();await hidden(p,'#app-dialog');
+  await p.waitForFunction(()=>document.querySelector('#lista-categorias').textContent.includes('Supermercado'));
+  for(const [lista,nome,tabela] of [['#lista-categorias','Supermercado','categorias'],['#lista-pagamentos','Minha forma','formas_pagamento'],['#lista-fontes','Salário','fontes_pagamento']]){
+   const item=p.locator(lista+' li').filter({hasText:nome});
+   await item.getByRole('button',{name:'Excluir'}).click();await visible(p,'#app-dialog');
+   await p.keyboard.press('Escape');await hidden(p,'#app-dialog');
+   assert.equal(await p.evaluate(t=>__fixture.calls.includes(t+':delete'),tabela),false);
+   await item.getByRole('button',{name:'Excluir'}).click();await visible(p,'#app-dialog');
+   await p.locator('#app-dialog-confirm').click();
+   await item.waitFor({state:'hidden',timeout:6000});
+   assert.equal(await p.evaluate(t=>__fixture.calls.includes(t+':delete'),tabela),true);
+  }
+  await p.locator('#backup-mfa-list button').last().click();await visible(p,'#app-dialog');
+  await p.locator('#app-dialog-cancel').click();await hidden(p,'#app-dialog');
+  assert.equal(await p.evaluate(()=>__fixture.calls.includes('mfa:unenroll')),false);
+  await p.locator('#backup-mfa-list button').last().click();await visible(p,'#app-dialog');
+  await p.locator('#app-dialog-confirm').click();
+  await p.waitForFunction(()=>__fixture.factors.length===1);
+  await p.waitForFunction(()=>document.querySelectorAll('#backup-mfa-list button').length===1);
+  assert.equal(await p.locator('#backup-mfa-list button').isDisabled(),true);
+  console.log('OK: modais de cadastros e MFA; cancelamento, Escape, validação de nome, confirmação e último fator protegido');
   await p.evaluate(()=>{location.hash='resumo'});await visible(p,'#resumo');
   await p.locator('#resumo [data-add]').first().click();await visible(p,'#entry-dialog');
   assert.equal(await p.locator('[name="forma_pagamento"] option').filter({hasText:'Forma antiga'}).count(),0);
@@ -176,13 +215,36 @@ async function run(){
   assert.equal(await pr.locator('#plano-atual-nome').textContent(),'Premium');
   assert.match(await pr.locator('#plano-uso-grid').innerText(),/∞/);
   if(process.env.STAGE5_SCREENSHOTS)await pr.screenshot({path:process.env.STAGE5_SCREENSHOTS+'/planos-desktop.png',fullPage:true});
-  await pr.getByRole('button',{name:'Agendar mudança'}).click();await pr.waitForFunction(()=>document.querySelector('#plano-atual-aviso').textContent.includes('Plus'));
-  await pr.getByRole('button',{name:'Revogar alteração'}).click();await pr.waitForFunction(()=>document.querySelector('#plano-atual-aviso').hidden);
-  await pr.getByRole('button',{name:'Cancelar renovação'}).click();await pr.waitForFunction(()=>document.querySelector('#plano-atual-aviso').textContent.includes('Gratuito'));
+  await pr.getByRole('button',{name:'Agendar mudança'}).click();await visible(pr,'#app-dialog');
+  if(process.env.STAGE5_SCREENSHOTS)await pr.screenshot({path:process.env.STAGE5_SCREENSHOTS+'/agendar-desktop.png'});
+  await pr.locator('#app-dialog-cancel').click();await hidden(pr,'#app-dialog');
+  assert.equal(await pr.evaluate(()=>__fixture.calls.includes('rpc:agendar_alteracao_assinatura')),false);
+  await pr.getByRole('button',{name:'Agendar mudança'}).click();await visible(pr,'#app-dialog');
+  await pr.locator('#app-dialog-confirm').click();await pr.waitForFunction(()=>document.querySelector('#plano-atual-aviso').textContent.includes('Plus'));
+  await pr.getByRole('button',{name:'Revogar alteração'}).click();await visible(pr,'#app-dialog');
+  await pr.locator('#app-dialog-confirm').click();await pr.waitForFunction(()=>document.querySelector('#plano-atual-aviso').hidden);
+  await pr.getByRole('button',{name:'Cancelar renovação'}).click();await visible(pr,'#app-dialog');
+  assert.match(await pr.locator('#app-dialog-message').textContent(),/Você manterá o plano atual até/);
+  await pr.locator('#app-dialog-cancel').click();await hidden(pr,'#app-dialog');
+  assert.equal(await pr.evaluate(()=>__fixture.contrato.cancelamento_agendado_em),null);
+  await pr.getByRole('button',{name:'Cancelar renovação'}).click();await visible(pr,'#app-dialog');
+  await pr.locator('#app-dialog-confirm').click();await pr.waitForFunction(()=>document.querySelector('#plano-atual-aviso').textContent.includes('Gratuito'));
   const t=await abrir('tolerancia','#planos');await visible(t,'#planos-page');
   assert.match(await t.locator('#plano-atual-tag').textContent(),/tolerância/);
   assert.match(await t.locator('#plano-uso-periodo').textContent(),/sem renovação/);
   console.log('OK: assinatura paga, mudança agendada, revogação, cancelamento e tolerância');
+  const antes=await pr.evaluate(()=>__fixture.calls.filter(c=>c==='rpc:agendar_alteracao_assinatura').length);
+  await pr.getByRole('button',{name:'Revogar alteração'}).click();await visible(pr,'#app-dialog');
+  await pr.evaluate(()=>limparDadosMfa());await hidden(pr,'#app-dialog');
+  assert.equal(await pr.evaluate(()=>__fixture.calls.filter(c=>c==='rpc:agendar_alteracao_assinatura').length),antes);
+  console.log('OK: confirmação pendente invalidada na troca de sessão');
+  const w=await abrir('pwa','#configuracoes');await visible(w,'#pwa-update');
+  await w.locator('#pwa-update').click();await visible(w,'#app-dialog');
+  await w.locator('#app-dialog-cancel').click();await hidden(w,'#app-dialog');
+  assert.equal(await w.evaluate(()=>__fixture.calls.includes('pwa:PWA_SKIP_WAITING')),false);
+  await w.locator('#pwa-update').click();await visible(w,'#app-dialog');
+  await w.locator('#app-dialog-confirm').click();await w.waitForFunction(()=>__fixture.calls.includes('pwa:PWA_SKIP_WAITING'));
+  console.log('OK: atualização PWA solicitada apenas após confirmar');
  }finally{await browser.close();await new Promise(r=>server.close(r))}
 }
 run().catch(e=>{console.error(e);process.exitCode=1});
