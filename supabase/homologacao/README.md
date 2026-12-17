@@ -18,3 +18,9 @@ Criar um projeto Pages separado, com o mesmo repositório e branch de produção
 Conferir no painel as configurações do provedor de e-mail, habilitação de cadastro de acordo com produção, TOTP, senha mínima de 12 caracteres e respectivos requisitos de complexidade, mudança segura de senha e mudança segura de e-mail. A configuração do Auth não é copiada por DDL. Depois que o Pages gerar a URL de homologação, configurar Site URL e lista de redirects autorizados com esse endereço. Criar contas exclusivamente fictícias para homologação; não reutilizar credenciais de produção. Testar login, troca inicial de senha, MFA, recuperação de senha, renovação de sessão e regras de franquia pela interface.
 
 Integração de cobrança real e processamento real de áudio permanecem fora desta preparação.
+
+## PENDÊNCIA IMPEDITIVA DO MERGE — primeiro acesso pelo PC (17/12/2026)
+
+O usuário relatou que, ao tentar acessar uma conta recém-criada de homologação pelo endereço publicado no Cloudflare Pages em um PC, recebeu uma indicação de senha incorreta; no celular, conseguiu realizar o primeiro acesso, cadastrar TOTP e definir a senha definitiva. Causa ainda não determinada. O teste HTTP de duas contas também parou no login da conta A com HTTP 400; os logs de Auth registraram `invalid_credentials`. Esse registro não comprova que os dois sintomas tenham a mesma causa.
+
+**Não considerar a regressão de primeiro acesso validada, nem mesclar a funcionalidade de planos na main, antes de validar esta pendência com o usuário.** Reproduzir o fluxo com uma conta de homologação nova no PC, em sessão limpa, confirmar a URL/configuração do Supabase, conferir teclado/preenchimento automático sem expor credenciais, confrontar as tentativas com Auth logs e confirmar login, MFA e troca inicial de senha. Comparar com o comportamento no celular. Se reproduzível, corrigir e repetir os testes antes do merge. A branch de homologação nunca deve ser mesclada diretamente na main.
