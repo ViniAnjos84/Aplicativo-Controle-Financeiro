@@ -182,7 +182,7 @@ async function removerAutenticador(factorId,nome,botao){
   if(!vigente())return;
   if(error)throw error;
   await atualizarBackupMfa();
-  if(vigente())mensagemBackup('Autenticador removido com sucesso. Você pode cadastrar outro dispositivo.');
+  if(vigente())mostrarFeedbackApp({titulo:'Autenticador removido',mensagem:'A remoção foi concluída com sucesso. Você pode cadastrar outro dispositivo.',icone:'sucesso'},geracao);
  }catch(e){if(vigente())mensagemBackup(e.message||'Não foi possível remover o autenticador.',true);}
  finally{if(vigente()&&botao.isConnected)botao.disabled=false;}
 }
@@ -226,17 +226,20 @@ document.getElementById('backup-mfa-start').addEventListener('click',async()=>{
 });
 document.getElementById('backup-mfa-form').addEventListener('submit',async e=>{
  e.preventDefault();if(!backupMfaPendente)return;
+ const geracao=geracaoMfa,fator=backupMfaPendente;
+ const vigente=()=>geracao===geracaoMfa&&!recuperandoSenha&&!dashboard.hidden;
  const botao=document.getElementById('backup-mfa-verify');
  const codigo=document.getElementById('backup-mfa-code').value.trim();
  if(!/^\d{6}$/.test(codigo)){mensagemBackup('Digite os seis números.',true);return;}
  botao.disabled=true;mensagemBackup('');
  try{
-  const {error}=await cliente.auth.mfa.challengeAndVerify({factorId:backupMfaPendente,code:codigo});
+  const {error}=await cliente.auth.mfa.challengeAndVerify({factorId:fator,code:codigo});
+  if(!vigente()||backupMfaPendente!==fator)return;
   if(error)throw error;
   limparCadastroReserva();
   await atualizarBackupMfa();
-  mensagemBackup('Autenticador secundário ativado. Guarde-o em outro dispositivo.');
- }catch(e){mensagemBackup(e.message||'Não foi possível confirmar o código.',true);}
+  if(vigente())mostrarFeedbackApp({titulo:'Autenticador adicionado',mensagem:'Seu autenticador secundário foi ativado com sucesso. Mantenha-o em outro dispositivo.',icone:'sucesso'},geracao);
+ }catch(e){if(vigente())mensagemBackup(e.message||'Não foi possível confirmar o código.',true);}
  finally{botao.disabled=false;}
 });
 document.getElementById('backup-mfa-cancel').addEventListener('click',async()=>{

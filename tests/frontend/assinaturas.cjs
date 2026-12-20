@@ -39,7 +39,7 @@ const fixture=function(scenario){
   categorias:a.categorias,formas_adicionais:a.formas_adicionais,fontes:a.fontes}}
  const ok=data=>({data,error:null}),err=message=>({data:null,error:{message}});
  const client={
-  auth:{getSession:async()=>ok({session:state.logout?null:{user}}),getUser:async()=>ok({user:state.logout?null:user}),onAuthStateChange:cb=>{state.authCb=cb},mfa:{getAuthenticatorAssuranceLevel:async()=>ok({currentLevel:'aal2'}),listFactors:async()=>ok({totp:state.factors}),unenroll:async({factorId})=>{state.calls.push('mfa:unenroll');state.factors=state.factors.filter(f=>f.id!==factorId);return ok({})}},signOut:async()=>{state.logout=true;state.authCb?.('SIGNED_OUT');return ok({})}},
+  auth:{getSession:async()=>ok({session:state.logout?null:{user}}),getUser:async()=>ok({user:state.logout?null:user}),onAuthStateChange:cb=>{state.authCb=cb},mfa:{getAuthenticatorAssuranceLevel:async()=>ok({currentLevel:'aal2'}),listFactors:async()=>ok({totp:state.factors.filter(f=>f.status==='verified'),all:state.factors}),enroll:async({friendlyName})=>{state.calls.push('mfa:enroll');const f={id:'fator-novo',status:'unverified',factor_type:'totp',friendly_name:friendlyName};state.factors.push(f);return ok({id:f.id,totp:{qr_code:'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22/%3E',secret:'SEGREDO-FICTICIO'}})},challengeAndVerify:async({factorId,code})=>{state.calls.push('mfa:verify');const f=state.factors.find(f=>f.id===factorId);if(!f||code!=='123456')return err('Código inválido');f.status='verified';return ok({})},unenroll:async({factorId})=>{state.calls.push('mfa:unenroll');state.factors=state.factors.filter(f=>f.id!==factorId);return ok({})}},signOut:async()=>{state.logout=true;state.authCb?.('SIGNED_OUT');return ok({})}},
   async rpc(name,p={}){
    state.calls.push('rpc:'+name);
    if(name==='sincronizar_assinatura')return state.falha?err('Falha simulada'):ok(id);
@@ -162,7 +162,23 @@ async function run(){
   await p.waitForFunction(()=>__fixture.factors.length===1);
   await p.waitForFunction(()=>document.querySelectorAll('#backup-mfa-list button').length===1);
   assert.equal(await p.locator('#backup-mfa-list button').isDisabled(),true);
-  console.log('OK: modais de cadastros e MFA; cancelamento, Escape, validação de nome, confirmação e último fator protegido');
+  await visible(p,'#movimentacao-feedback-dialog');
+  assert.equal(await p.locator('#movimentacao-feedback-titulo').textContent(),'Autenticador removido');
+  assert.equal(await p.locator('#backup-mfa-message').textContent(),'');
+  await p.locator('#movimentacao-feedback-ok').click();await hidden(p,'#movimentacao-feedback-dialog');
+  await p.locator('#backup-mfa-start').click();await visible(p,'#backup-mfa-enroll');
+  await p.locator('#backup-mfa-code').fill('000000');await p.locator('#backup-mfa-verify').click();
+  await p.waitForFunction(()=>document.querySelector('#backup-mfa-message').textContent.includes('Código inválido'));
+  assert.equal(await p.locator('#movimentacao-feedback-dialog').isHidden(),true);
+  await p.locator('#backup-mfa-code').fill('123456');await p.locator('#backup-mfa-verify').click();
+  await visible(p,'#movimentacao-feedback-dialog');
+  assert.equal(await p.locator('#movimentacao-feedback-titulo').textContent(),'Autenticador adicionado');
+  assert.equal(await p.locator('#backup-mfa-message').textContent(),'');
+  assert.equal(await p.locator('#backup-mfa-list button').count(),2);
+  await p.locator('#movimentacao-feedback-ok').click();await hidden(p,'#movimentacao-feedback-dialog');
+  await p.locator('.account-extra summary').click();
+  assert.ok(await p.locator('.account-extra div').evaluate(div=>div.querySelector('button').getBoundingClientRect().top-div.querySelector('p').getBoundingClientRect().bottom>=9));
+  console.log('OK: modais de cadastros e MFA; cancelamento, Escape, validação, confirmação e último fator protegido; sucesso de cadastro e remoção e espaçamento da conta');
   await p.evaluate(()=>{location.hash='resumo'});await visible(p,'#resumo');
   await p.locator('#resumo [data-add]').first().click();await visible(p,'#entry-dialog');
   assert.equal(await p.locator('[name="forma_pagamento"] option').filter({hasText:'Forma antiga'}).count(),0);

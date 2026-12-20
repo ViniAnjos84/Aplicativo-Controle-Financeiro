@@ -506,6 +506,7 @@
 .account-extra{margin:24px 0 12px;color:#9caabd;font-size:12px}
 .account-extra summary{cursor:pointer;width:fit-content;padding:8px 0}
 .account-extra div{padding:8px 0 12px}
+.account-extra div>p{margin:0 0 10px}
 .account-extra button{background:#1b2636;color:#aeb9c9;border:1px solid #354052;border-radius:8px;padding:9px 13px;font:inherit;cursor:default}
 .reports-placeholder h2{margin:8px 0}
 @media(max-width:700px){.sidebar .nav-relatorios{display:none}.mobile-relatorios{display:inline-flex;align-items:center;justify-content:center;flex:0 0 38px;width:38px;height:38px;border:1px solid #354157;border-radius:9px;background:#1b2636;color:#e5ebf5;text-decoration:none}.mobile-relatorios:hover,.mobile-relatorios:focus-visible{background:#29364b}.account{flex-wrap:wrap}}
