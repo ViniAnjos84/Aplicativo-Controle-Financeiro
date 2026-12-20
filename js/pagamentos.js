@@ -1,155 +1,111 @@
-const PAGAMENTO_AMBIENTE = 'principal';
-const PAGAMENTOS_PADRAO = ['Pix', 'Dinheiro', 'Débito', 'Crédito'];
-let pagamentosPersonalizados = [];
-
-function nomesPagamentos() {
-  return [...PAGAMENTOS_PADRAO, ...pagamentosPersonalizados.map(p => p.nome)];
+// Catálogos retornados pelo banco: somente os ativos podem ser usados em novos registros.
+const PAGAMENTO_AMBIENTE='principal';
+const PAGAMENTOS_PADRAO=['Pix','Dinheiro','Débito','Crédito'];
+let pagamentosPersonalizados=[],fontesPersonalizadas=[],categoriasPersonalizadas=[];
+const configuracoesCadastros=[
+ {recurso:'categorias',tabela:'categorias',form:'form-categoria',input:'nova-categoria',lista:'lista-categorias',feedback:'categoria-feedback',prefixo:'categorias',singular:'Categoria'},
+ {recurso:'formas_adicionais',tabela:'formas_pagamento',form:'form-pagamento',input:'novo-pagamento',lista:'lista-pagamentos',feedback:'pagamento-feedback',prefixo:'formas',singular:'Forma de pagamento'},
+ {recurso:'fontes',tabela:'fontes_pagamento',form:'form-fonte',input:'nova-fonte',lista:'lista-fontes',feedback:'fonte-feedback',prefixo:'fontes',singular:'Fonte de pagamento'}
+];
+function cadastrosPara(config){
+ return config.recurso==='categorias'?categoriasPersonalizadas:config.recurso==='formas_adicionais'?pagamentosPersonalizados:fontesPersonalizadas;
 }
-async function carregarPagamentos() {
-  const {data, error} = await cliente.from('formas_pagamento').select('id,nome')
-    .eq('ambiente', PAGAMENTO_AMBIENTE).order('nome');
-  if (error) throw error;
-  pagamentosPersonalizados = data || [];
-  renderizarConfiguracoes();
+function nomesPagamentos(){return [...PAGAMENTOS_PADRAO,...pagamentosPersonalizados.filter(p=>p.ativo).map(p=>p.nome)]}
+function feedbackCadastro(config,msg,erro=false){
+ const el=document.getElementById(config.feedback);el.textContent=msg;el.dataset.erro=String(erro);
 }
-function renderizarConfiguracoes() {
-  const lista = document.getElementById('lista-pagamentos');
-  if (!lista) return;
-  const padroes = PAGAMENTOS_PADRAO.map(nome =>
-    '<li><span>' + escapar(nome) + '</span><small>Padrão</small></li>');
-  const pessoais = pagamentosPersonalizados.map(p =>
-    '<li><span>' + escapar(p.nome) + '</span><div class="payment-actions"><button type="button" data-renomear-pagamento="' + p.id + '">Renomear</button><button type="button" data-excluir-pagamento="' + p.id + '">Excluir</button></div></li>');
-  lista.innerHTML = [...padroes, ...pessoais].join('');
+function renderizarListaCadastro(config){
+ const lista=document.getElementById(config.lista),registros=cadastrosPara(config);
+ lista.replaceChildren();
+ if(config.recurso==='formas_adicionais')for(const nome of PAGAMENTOS_PADRAO){
+  const item=assinaturaElemento('li','');item.append(assinaturaElemento('span','',nome),assinaturaElemento('small','','Padrão'));lista.append(item);
+ }
+ for(const cadastro of registros){
+  const item=assinaturaElemento('li',''),nome=assinaturaElemento('span','assinatura-cadastro-nome',cadastro.nome);
+  if(!cadastro.ativo)nome.append(assinaturaElemento('small','assinatura-bloqueado-tag','Bloqueado'));
+  const acoes=assinaturaElemento('div','payment-actions');
+  if(cadastro.ativo)acoes.append(assinaturaBotao('Renomear','',()=>void alterarCadastro(config,cadastro,'renomear')));
+  else acoes.append(assinaturaBotao('Reativar','',()=>void alterarCadastro(config,cadastro,'reativar'),!disponivelAssinatura(config.recurso)));
+  acoes.append(assinaturaBotao('Excluir','',()=>void alterarCadastro(config,cadastro,'excluir')));
+  item.append(nome,acoes);lista.append(item);
+ }
+ if(!lista.children.length){const item=assinaturaElemento('li','');item.append(assinaturaElemento('small','','Nenhum cadastro.'));lista.append(item)}
+ const r=assinaturaEstado?.franquias[config.recurso],b=document.getElementById(config.form).querySelector('button[type="submit"]');
+ document.getElementById(config.prefixo+'-contagem').textContent=r?r.ativas+' / '+(r.limite===null?'∞':r.limite)+' ativos':'';
+ const limite=document.getElementById(config.prefixo+'-limite');limite.hidden=!r||disponivelAssinatura(config.recurso);
+ limite.textContent=limite.hidden?'':'Limite atingido. Exclua um cadastro ativo para liberar uma vaga ou consulte os planos.';
+ b.disabled=!acessoAssinatura()||!disponivelAssinatura(config.recurso);
 }
-function avisoPagamento(mensagem, erro=false) {
-  const el = document.getElementById('pagamento-feedback');
-  el.textContent = mensagem;
-  el.style.color = erro ? 'var(--red)' : 'var(--green)';
+function renderizarCadastrosAssinatura(a){
+ categoriasPersonalizadas=a.categorias.cadastros;
+ pagamentosPersonalizados=a.formas_adicionais.cadastros;
+ fontesPersonalizadas=a.fontes.cadastros;
+ for(const config of configuracoesCadastros)renderizarListaCadastro(config);
 }
-function validarNomePagamento(nome, ignorarId=null) {
-  const valor = nome.trim().replace(/\s+/g, ' ');
-  if (!valor || valor.length > 100) throw new Error('Informe um nome com até 100 caracteres.');
-  if (PAGAMENTOS_PADRAO.some(p => normalizar(p) === normalizar(valor)) ||
-      pagamentosPersonalizados.some(p => p.id !== ignorarId && normalizar(p.nome) === normalizar(valor)))
-    throw new Error('Essa forma de pagamento já existe.');
-  return valor;
-}
-async function salvarPagamento(nome, id=null) {
-  const valor = validarNomePagamento(nome, id);
-  const {data:{user}, error:authError} = await cliente.auth.getUser();
-  if (authError || !user) throw new Error('Faça login novamente.');
-  const consulta = id === null
-    ? cliente.from('formas_pagamento').insert({nome:valor,ambiente:PAGAMENTO_AMBIENTE,user_id:user.id})
-    : cliente.from('formas_pagamento').update({nome:valor}).eq('id',id).eq('ambiente',PAGAMENTO_AMBIENTE).eq('user_id',user.id);
-  const {error} = await consulta;
-  if (error) throw error;
-  await carregarPagamentos();
-}
-document.getElementById('form-pagamento').addEventListener('submit', async e => {
-  e.preventDefault();
-  const input = document.getElementById('novo-pagamento');
-  const botao = e.currentTarget.querySelector('button[type="submit"]');
-  botao.disabled = true;
-  try {
-    await salvarPagamento(input.value);
-    input.value = '';
-    avisoPagamento('Forma de pagamento adicionada.');
-  } catch (erro) { avisoPagamento(erro.message, true); }
-  finally { botao.disabled = false; }
-});
-document.getElementById('lista-pagamentos').addEventListener('click', async e => {
-  const renomear = e.target.closest('[data-renomear-pagamento]');
-  const excluir = e.target.closest('[data-excluir-pagamento]');
-  if (!renomear && !excluir) return;
-  const id = Number((renomear || excluir).dataset[renomear ? 'renomearPagamento' : 'excluirPagamento']);
-  const pagamento = pagamentosPersonalizados.find(p => p.id === id);
-  if (!pagamento) return;
-  if (renomear) {
-    const nome = prompt('Novo nome da forma de pagamento:', pagamento.nome);
-    if (nome === null) return;
-    try { await salvarPagamento(nome, id); avisoPagamento('Forma de pagamento renomeada.'); }
-    catch (erro) { avisoPagamento(erro.message, true); }
-  } else {
-    if (!confirm('Excluir "' + pagamento.nome + '" das opções? Movimentações antigas serão mantidas.')) return;
-    const {data:{user},error:authError} = await cliente.auth.getUser();
-    if (authError || !user) { avisoPagamento('Faça login novamente.',true); return; }
-    const {error} = await cliente.from('formas_pagamento').delete()
-      .eq('id',id).eq('ambiente',PAGAMENTO_AMBIENTE).eq('user_id',user.id);
-    if (error) avisoPagamento(error.message,true);
-    else { await carregarPagamentos(); avisoPagamento('Forma de pagamento excluída.'); }
-  }
-});
-
-
-// Cadastro de fontes: opções personalizadas por usuário.
-let fontesPersonalizadas=[];
-async function carregarFontes(){
- const {data,error}=await cliente.from('fontes_pagamento').select('id,nome').order('nome');
- if(error)throw error;
- fontesPersonalizadas=data||[];
- renderizarFontes();
-}
-function renderizarFontes(){
- const lista=document.getElementById('lista-fontes');
- lista.innerHTML=fontesPersonalizadas.length?fontesPersonalizadas.map(f=>
-  '<li><span>'+escapar(f.nome)+'</span><div class="payment-actions"><button type="button" data-renomear-fonte="'+f.id+'">Renomear</button><button type="button" data-excluir-fonte="'+f.id+'">Excluir</button></div></li>'
- ).join(''):'<li><small>Nenhuma fonte cadastrada. Adicione uma acima.</small></li>';
-}
-function avisoFonte(mensagem,erro=false){
- const el=document.getElementById('fonte-feedback');
- el.textContent=mensagem;el.style.color=erro?'var(--red)':'var(--green)';
-}
-function validarFonte(nome,ignorarId=null){
+function validarCadastro(config,nome,ignorarId=null){
  const valor=nome.trim().replace(/\s+/g,' ');
  if(!valor||valor.length>100)throw new Error('Informe um nome com até 100 caracteres.');
- if(fontesPersonalizadas.some(f=>f.id!==ignorarId&&normalizar(f.nome)===normalizar(valor)))
-  throw new Error('Essa fonte já está cadastrada.');
+ if(cadastrosPara(config).some(c=>String(c.id)!==String(ignorarId)&&normalizar(c.nome)===normalizar(valor))||
+    (config.recurso==='formas_adicionais'&&PAGAMENTOS_PADRAO.some(p=>normalizar(p)===normalizar(valor))))throw new Error('Esse nome já está cadastrado.');
  return valor;
 }
-async function salvarFonte(nome,id=null){
- const valor=validarFonte(nome,id);
- const {data:{user},error:erroAuth}=await cliente.auth.getUser();
- if(erroAuth||!user)throw new Error('Faça login novamente.');
- const consulta=id===null
-  ?cliente.from('fontes_pagamento').insert({nome:valor,user_id:user.id})
-  :cliente.from('fontes_pagamento').update({nome:valor}).eq('id',id).eq('user_id',user.id);
- const {error}=await consulta;
- if(error)throw error;
- await carregarFontes();
- if(id!==null)await recarregar();
-}
-document.getElementById('form-fonte').addEventListener('submit',async e=>{
- e.preventDefault();
- const input=document.getElementById('nova-fonte'),botao=e.currentTarget.querySelector('button[type="submit"]');
- botao.disabled=true;
- try{await salvarFonte(input.value);input.value='';avisoFonte('Fonte adicionada.');}
- catch(erro){avisoFonte(erro.message,true);}
- finally{botao.disabled=false;}
-});
-document.getElementById('lista-fontes').addEventListener('click',async e=>{
- const renomear=e.target.closest('[data-renomear-fonte]');
- const excluir=e.target.closest('[data-excluir-fonte]');
- if(!renomear&&!excluir)return;
- const botao=renomear||excluir,id=Number(renomear?botao.dataset.renomearFonte:botao.dataset.excluirFonte);
- const fonte=fontesPersonalizadas.find(f=>f.id===id);
- if(!fonte)return;
- if(renomear){
-  const nome=prompt('Novo nome da fonte:',fonte.nome);
-  if(nome===null)return;
-  botao.disabled=true;
-  try{await salvarFonte(nome,id);avisoFonte('Fonte renomeada e atualizada nas movimentações vinculadas.');}
-  catch(erro){avisoFonte(erro.message,true);}
-  finally{botao.disabled=false;}
- }else{
-  if(!confirm('Excluir "'+fonte.nome+'"? A fonte também será removida de todas as movimentações que a utilizam. As movimentações e seus valores serão preservados.'))return;
-  botao.disabled=true;
-  try{
-   const {data:{user},error:erroAuth}=await cliente.auth.getUser();
-   if(erroAuth||!user)throw new Error('Faça login novamente.');
-   const {error}=await cliente.from('fontes_pagamento').delete().eq('id',id).eq('user_id',user.id);
-   if(error)throw error;
-   await carregarFontes();await recarregar();avisoFonte('Fonte excluída e removida das movimentações vinculadas.');
-  }catch(erro){avisoFonte(erro.message,true);}
-  finally{botao.disabled=false;}
+let operacaoCadastro=null;
+async function alterarCadastro(config,cadastro,acao,nome=null){
+ if(operacaoCadastro||!acessoAssinatura()||dashboard.hidden)return;
+ if((acao==='adicionar'||acao==='reativar')&&!permitirRecursoAssinatura(config.recurso))return;
+ const geracao=geracaoMfa,idAssinatura=assinaturaAtual().id,op={};operacaoCadastro=op;
+ const vigente=()=>geracao===geracaoMfa&&operacaoCadastro===op&&!recuperandoSenha;
+ const form=document.getElementById(config.form),botao=form.querySelector('button[type="submit"]');
+ let enviando=false;
+ try{
+  const singular=config.singular.toLowerCase();
+  if(acao==='renomear'){
+   nome=await abrirDialogoApp({titulo:'Renomear '+singular,mensagem:'Informe o novo nome para este cadastro.',confirmar:'Salvar nome',entrada:{rotulo:'Novo nome',valor:cadastro.nome,maximo:100,validar:valor=>validarCadastro(config,valor,cadastro.id)}});
+   if(nome===null)return;
+  }
+  if(acao==='excluir'&&await abrirDialogoApp({titulo:'Excluir '+singular+'?',mensagem:'Ao excluir “'+cadastro.nome+'”, o vínculo será removido das movimentações que usam esse cadastro, mas os registros e valores serão preservados.',confirmar:'Excluir',perigo:true})!==true)return;
+  if(acao==='reativar'&&await abrirDialogoApp({titulo:'Reativar '+singular+'?',mensagem:'“'+cadastro.nome+'” voltará a estar disponível para novos registros. Será utilizada uma vaga do seu plano.',confirmar:'Reativar'})!==true)return;
+  if(!vigente()||!acessoAssinatura()||dashboard.hidden||assinaturaAtual()?.id!==idAssinatura)return;
+  if(cadastro){
+   const atual=cadastrosPara(config).find(c=>String(c.id)===String(cadastro.id));
+   if(!atual||atual.nome!==cadastro.nome||atual.ativo!==cadastro.ativo){feedbackCadastro(config,'O cadastro foi atualizado. Verifique e tente novamente.',true);return}
+  }
+  if((acao==='adicionar'||acao==='reativar')&&!permitirRecursoAssinatura(config.recurso))return;
+  enviando=true;feedbackCadastro(config,'');botao.disabled=true;
+  const {data:{user},error:authError}=await cliente.auth.getUser();
+  if(!vigente()||!acessoAssinatura()||dashboard.hidden||assinaturaAtual()?.id!==idAssinatura)return;
+  if(authError||!user||user.id!==assinaturaUsuario?.id)throw new Error('Faça login novamente.');
+  if(acao==='reativar'){
+   await respostaAssinatura(cliente.rpc('reativar_cadastro',{p_assinatura_id:idAssinatura,p_recurso:config.recurso,p_cadastro_id:String(cadastro.id)}));
+  }else{
+   let query;
+   if(acao==='adicionar'){
+    const payload={nome:validarCadastro(config,nome),user_id:user.id};
+    if(config.recurso==='formas_adicionais')payload.ambiente=PAGAMENTO_AMBIENTE;
+    query=cliente.from(config.tabela).insert(payload);
+   }else{
+    query=acao==='renomear'?cliente.from(config.tabela).update({nome:validarCadastro(config,nome,cadastro.id)}):cliente.from(config.tabela).delete();
+    query=query.eq('user_id',user.id).eq('id',String(cadastro.id));
+    if(config.recurso==='formas_adicionais')query=query.eq('ambiente',PAGAMENTO_AMBIENTE);
+   }
+   const rows=await respostaAssinatura(query.select('id'));if(!rows?.length)throw new Error('Cadastro não encontrado ou sem permissão.');
+  }
+  if(!vigente())return;
+  if(acao==='renomear'||acao==='excluir')await recarregar(geracao);
+  else await atualizarEstadoAssinatura({forcar:true});
+  if(!vigente()||!acessoAssinatura())return;
+  if(acao==='adicionar')document.getElementById(config.input).value='';
+  feedbackCadastro(config,({adicionar:'Cadastro adicionado.',renomear:'Cadastro renomeado.',excluir:'Cadastro excluído. Movimentações preservadas.',reativar:'Cadastro reativado.'})[acao]);
+ }catch(e){
+  if(vigente()){
+   const msg=e.message||'Não foi possível alterar o cadastro.';
+   await atualizarEstadoAssinatura({forcar:true});
+   if(vigente()&&acessoAssinatura())feedbackCadastro(config,msg,true);
+  }
+ }finally{
+  if(operacaoCadastro===op){const sessaoVigente=vigente();operacaoCadastro=null;if(enviando){if(sessaoVigente&&acessoAssinatura())renderizarListaCadastro(config);else botao.disabled=!acessoAssinatura()||!disponivelAssinatura(config.recurso)}}
  }
+}
+for(const config of configuracoesCadastros)document.getElementById(config.form).addEventListener('submit',e=>{
+ e.preventDefault();void alterarCadastro(config,null,'adicionar',document.getElementById(config.input).value);
 });

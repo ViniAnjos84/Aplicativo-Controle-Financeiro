@@ -7,6 +7,7 @@
   let prompt = null;
   let registration = null;
   let reloadRequested = false;
+  let updateConfirmando = false;
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const render = () => {
     install.hidden = !prompt || standalone();
@@ -30,11 +31,19 @@
     try { await current.prompt(); await current.userChoice; } catch (_) {}
     render();
   });
-  update.addEventListener('click', () => {
-    if (!registration?.waiting || !confirm('Salvou suas alterações? O aplicativo será recarregado.')) return;
-    reloadRequested = true;
-    update.disabled = true;
-    registration.waiting.postMessage({type: 'PWA_SKIP_WAITING'});
+  update.addEventListener('click', async () => {
+    if (!registration?.waiting || reloadRequested || updateConfirmando) return;
+    const worker = registration.waiting;
+    updateConfirmando = true;
+    try {
+      if (await abrirDialogoApp({titulo:'Atualizar aplicativo?',mensagem:'Salve suas alterações antes de continuar. O aplicativo será recarregado.',confirmar:'Atualizar'}) !== true) return;
+      if (registration.waiting !== worker || reloadRequested) return;
+      reloadRequested = true;
+      update.disabled = true;
+      worker.postMessage({type: 'PWA_SKIP_WAITING'});
+    } finally {
+      updateConfirmando = false;
+    }
   });
 
   if (!('serviceWorker' in navigator) || !window.isSecureContext) {

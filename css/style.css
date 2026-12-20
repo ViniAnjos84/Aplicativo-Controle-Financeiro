@@ -506,6 +506,7 @@
 .account-extra{margin:24px 0 12px;color:#9caabd;font-size:12px}
 .account-extra summary{cursor:pointer;width:fit-content;padding:8px 0}
 .account-extra div{padding:8px 0 12px}
+.account-extra div>p{margin:0 0 10px}
 .account-extra button{background:#1b2636;color:#aeb9c9;border:1px solid #354052;border-radius:8px;padding:9px 13px;font:inherit;cursor:default}
 .reports-placeholder h2{margin:8px 0}
 @media(max-width:700px){.sidebar .nav-relatorios{display:none}.mobile-relatorios{display:inline-flex;align-items:center;justify-content:center;flex:0 0 38px;width:38px;height:38px;border:1px solid #354157;border-radius:9px;background:#1b2636;color:#e5ebf5;text-decoration:none}.mobile-relatorios:hover,.mobile-relatorios:focus-visible{background:#29364b}.account{flex-wrap:wrap}}
@@ -822,3 +823,84 @@ button.categoria-linha:focus-visible,.categorias-outras summary:focus-visible{ou
 .payment-ranking .categorias-outras-lista{gap:16px;padding-top:16px}
 @media(max-width:360px){.payment-ranking-row{gap:6px;grid-template-columns:minmax(0,1fr) auto 37px;font-size:12px}.payment-ranking-total strong{font-size:22px}}
 @media(prefers-reduced-motion:reduce){.payment-ranking-bar{animation:none}}
+
+/* Assinaturas: catálogo comercial, franquias e seleção obrigatória. */
+.assinatura-uso-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-top:17px}
+.assinatura-recurso{background:#101721;border:1px solid var(--line);border-radius:11px;padding:15px;min-width:0}
+.assinatura-recurso-head{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#bcc9d8;font-size:12px;font-weight:650}
+.assinatura-recurso strong{display:block;font-size:22px;letter-spacing:-.45px;margin:7px 0 3px;color:var(--text)}
+.assinatura-recurso small{color:var(--muted);font-size:11px}
+.assinatura-recurso[data-esgotado="true"]{border-color:#80545b}.assinatura-recurso[data-esgotado="true"] small{color:#ff9dab}
+.assinatura-recurso progress{width:100%;height:5px;border:0;border-radius:6px;overflow:hidden;display:block;margin:10px 0 5px;background:#303b4d;accent-color:#8a91ff}
+.assinatura-recurso progress::-webkit-progress-bar{background:#303b4d;border-radius:6px}
+.assinatura-recurso progress::-webkit-progress-value{background:#8a91ff;border-radius:6px}
+.assinatura-recurso progress::-moz-progress-bar{background:#8a91ff;border-radius:6px}
+.assinatura-recurso[data-esgotado="true"] progress::-webkit-progress-value{background:#ff8195}
+.assinatura-recurso[data-esgotado="true"] progress::-moz-progress-bar{background:#ff8195}
+.planos-nota{font-size:12px;margin-top:13px}.planos-catalogo-head{margin:28px 0 16px}
+.planos-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.plano-card-head p{min-height:0}.plano-card[data-atual="true"]{border-color:#8d94ff;box-shadow:0 0 0 1px #8d94ff44}
+.plano-card .plano-preco{font-size:23px}.plano-card li[data-incluso="false"]:before{content:"—";color:var(--muted)}
+.plano-acao:not(:disabled){opacity:1;cursor:pointer}.plano-acao:not(:disabled):hover{filter:brightness(1.13)}
+#plano-atual-aviso{color:#ffda9a;margin-top:8px}
+.assinatura-primario,.assinatura-secundario{min-height:40px;border:1px solid #6872bf;border-radius:9px;padding:9px 15px;font:inherit;font-weight:700;background:#6269da;color:white;cursor:pointer}
+.assinatura-secundario{background:#263247;border-color:#48596e;color:#dbe2f1}
+.assinatura-primario:disabled,.assinatura-secundario:disabled,.payment-actions button:disabled,.payment-create button:disabled,.category-picker button:disabled{opacity:.48;cursor:not-allowed}
+.assinatura-primario:focus-visible,.assinatura-secundario:focus-visible,.assinatura-regularizar-opcao :focus-visible{outline:2px solid #abb2ff;outline-offset:3px}
+.assinatura-acoes{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:9px;margin-top:16px}
+.assinatura-feedback{font-size:12px;color:#ffadba;min-height:0}.assinatura-feedback:empty{display:none}
+.assinatura-contagem{flex-shrink:0;white-space:nowrap}
+.assinatura-limite{font-size:12px;color:#ffcf87}
+.assinatura-cadastro-nome{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;overflow-wrap:anywhere}
+.assinatura-bloqueado-tag{color:#ffc88c!important;border:1px solid #795b3e;border-radius:5px;padding:2px 6px;background:#332a24;white-space:nowrap}
+.assinatura-bloqueio{width:min(620px,calc(100vw - 24px));max-height:90dvh;padding:23px;background:#151c28}
+.assinatura-bloqueio::backdrop{background:#0c1018f5}
+.assinatura-bloqueio-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:17px}
+.assinatura-bloqueio-head h2,#assinatura-limite-dialog h2{font-size:20px;margin:0;line-height:1.3}
+.assinatura-bloqueio-head p{font-size:13px;line-height:1.55}
+.assinatura-alerta-icone{width:38px;height:38px;flex-shrink:0;display:grid;place-items:center;background:#463723;border:1px solid #876339;color:#ffcf87;border-radius:11px;font-size:22px;font-weight:800}
+.assinatura-regularizar-grupo{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px;min-width:0}
+.assinatura-regularizar-grupo legend{color:#dce4f1;font-weight:750;font-size:14px;padding:0 6px}
+.assinatura-regularizar-grupo p{font-size:12px;margin:0 0 9px}
+.assinatura-regularizar-lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:235px;overflow:auto}
+.entry-dialog label.assinatura-regularizar-opcao{display:flex;align-items:center;gap:8px;background:#101721;border:1px solid #354052;padding:9px;border-radius:8px;color:var(--text);min-width:0;overflow-wrap:anywhere;cursor:pointer}
+.entry-dialog .assinatura-regularizar-opcao input{width:17px;height:17px;flex-shrink:0;margin:0;accent-color:#8a91ff}
+.assinatura-regularizar-opcao:has(input:checked){border-color:#8a91ff;background:#242947}
+.assinatura-bloqueio-acoes{position:sticky;bottom:-23px;background:#151c28;padding:13px 0 3px;border-top:1px solid var(--line);margin-top:0}
+#assinatura-limite-dialog p{margin:10px 0 20px}
+#relatorios-planos{margin-top:16px}
+@media(max-width:900px){.assinatura-uso-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.planos-grid{grid-template-columns:1fr}.assinatura-uso-grid{gap:8px}.assinatura-recurso{padding:12px}.assinatura-recurso strong{font-size:19px}.assinatura-recurso-head{font-size:11px}.assinatura-bloqueio{padding:18px}.assinatura-bloqueio-acoes{bottom:-18px}.assinatura-bloqueio-acoes button{flex:1 1 auto}.assinatura-regularizar-lista{grid-template-columns:1fr}.assinatura-gestao .assinatura-acoes button{flex:1 1 auto}}
+@media(max-width:365px){.assinatura-uso-grid{grid-template-columns:1fr}}
+.settings-panel p[data-erro="true"]{color:var(--red)}
+.settings-panel p[data-erro="false"]{color:var(--green)}
+
+.audio-fab-container[hidden]{display:none!important}
+
+/* Confirmações e edição de nomes: mesma identidade dos modais do aplicativo. */
+.app-dialog{width:min(440px,calc(100% - 32px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);margin:auto;padding:24px;border:1px solid #354052;border-radius:16px;background:var(--panel);color:var(--text);box-shadow:0 22px 65px #0008;overflow:auto}
+.app-dialog::backdrop{background:#080b12cc}
+.app-dialog form{display:flex;flex-direction:column;gap:14px}
+.app-dialog h2{margin:0;font-size:21px;line-height:1.3;font-weight:750;overflow-wrap:anywhere}
+.app-dialog #app-dialog-message{margin:0;color:#b6c1d1;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.app-dialog [hidden]{display:none!important}
+.app-dialog #app-dialog-field{display:grid;gap:7px}
+.app-dialog #app-dialog-label{font-size:13px;font-weight:650}
+.app-dialog #app-dialog-input{font-size:16px;min-height:46px}
+.app-dialog #app-dialog-error{margin:0;font-size:12px;color:var(--red);overflow-wrap:anywhere}
+.app-dialog #app-dialog-error:empty{display:none}
+.app-dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.app-dialog-actions button{min-height:46px;line-height:1.35;overflow-wrap:anywhere}
+.app-dialog[data-perigo="true"] #app-dialog-confirm{background:#b6384b;border-color:#d85a6b;color:#fff}
+.app-dialog[data-perigo="true"] #app-dialog-confirm:hover{background:#c24456}
+@media(max-width:380px){.app-dialog{padding:20px}.app-dialog h2{font-size:19px}.app-dialog-actions{grid-template-columns:1fr 1fr}.app-dialog-actions button{padding:9px}}
+
+/* Espaçamento entre cadastros, orientações e estados de seleção. */
+.settings-panel{--settings-spacing:12px}
+.settings-panel .payment-list + .payment-help{margin:var(--settings-spacing) 0 0}
+#plano-uso-nota{white-space:pre-line}
+.assinatura-regularizar-grupo[data-limite-completo="true"] [data-selecao-contagem]{color:#c0c9d8;font-weight:650}
+.entry-dialog label.assinatura-regularizar-opcao:has(input:disabled:not(:checked)){
+ background:#20252e;border-color:#373d47;color:#9ba4b2;cursor:not-allowed
+}
+.assinatura-regularizar-opcao:has(input:disabled:not(:checked)) input{cursor:not-allowed;opacity:.7}

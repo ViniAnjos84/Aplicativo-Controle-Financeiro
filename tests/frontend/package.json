@@ -1,0 +1,6 @@
+{
+  "name": "controle-financeiro-testes-interface",
+  "private": true,
+  "scripts": {"test": "node assinaturas.cjs"},
+  "devDependencies": {"playwright": "1.62.1"}
+}
