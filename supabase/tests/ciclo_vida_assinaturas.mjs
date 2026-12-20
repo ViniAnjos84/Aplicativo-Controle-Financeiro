@@ -70,7 +70,7 @@ try {
     grant usage,select on all sequences in schema public to authenticated,service_role;
   `);
   for(const id of accounts){const factor=randomUUID();await q(admin,'insert into auth.users(id) values($1)',[id]);await q(admin,"insert into auth.mfa_factors values($1,$2,'verified','totp')",[factor,id]);await q(admin,"insert into auth.sessions values($1,$2,$3,'aal2',null)",[sessions.get(id),id,factor]);}
-  const migrations=['20261216232716_fundacao_planos_assinaturas.sql','20261216233640_controle_franquias.sql','20261216235232_regularizacao_cadastros.sql','20261217000237_ciclo_vida_assinaturas.sql'];
+  const migrations=['20261216232716_fundacao_planos_assinaturas.sql','20261216233640_controle_franquias.sql','20261216235232_regularizacao_cadastros.sql','20261217000237_ciclo_vida_assinaturas.sql','20261220163357_cortesia_assinaturas.sql'];
   for(const m of migrations)await q(admin,await readFile(new URL('../migrations/'+m,import.meta.url),'utf8'));
   const consultar=async conn=>(await one(conn,'select public.consultar_adequacao() dados')).dados;
   const cadastro=(id,resource,name)=> resource==='categorias'?one(admin,'insert into public.categorias(user_id,nome) values($1,$2) returning id',[id,name]):resource==='formas'?one(admin,"insert into public.formas_pagamento(user_id,ambiente,nome) values($1,'principal',$2) returning id",[id,name]):one(admin,'insert into public.fontes_pagamento(user_id,nome) values($1,$2) returning id',[id,name]);
@@ -236,6 +236,55 @@ try {
   await failure(u,'select public.sincronizar_assinatura()',[],/permission denied/);
   await failure(u,'select * from public.solicitacoes_assinatura',[],/permission denied/);
   console.log('OK: condições negociadas, isolamento entre contas e senha inicial obrigatória');
+  // Cortesia: somente proprietário, sem reiniciar ciclo/consumo, sem pagamentos.
+  await q(admin,"select security_internal.atribuir_plano_administrativo($1,'premium','Teste de cortesia')",[d]);
+  const preCortesia=await current(admin,d), audioAntigo=randomUUID(), audioPendente=randomUUID();
+  await queryAudio(x,d,audioAntigo);await finishAudio(x,d,audioAntigo,'interpretado');
+  await queryAudio(x,d,audioPendente);
+  const propostaAnterior=await quote(x,d);
+  await authenticate(u,d);
+  await failure(u,'select security_internal.conceder_cortesia($1)',[d],/permission denied/);
+  await failure(x,'select security_internal.conceder_cortesia($1)',[d],/permission denied/);
+  await failure(x,"update public.assinaturas set cortesia=true where user_id=$1",[d],/permission denied/);
+  await failure(u,"update public.assinaturas set cortesia=true where user_id=$1",[d],/permission denied/);
+  await failure(x,'select security_internal.revogar_cortesia($1)',[d],/permission denied/);
+  await failure(admin,'select security_internal.conceder_cortesia($1,now()-interval \'1 day\')',[d],/data futura/);
+  await q(admin,'select security_internal.conceder_cortesia($1)',[d]);
+  let cortesia=await contrato(d);
+  assert.equal(cortesia.cortesia,true);assert.equal(cortesia.valor_contratado_centavos,0);assert.equal(cortesia.fim_cortesia,null);
+  assert.equal((await current(admin,d)).id,preCortesia.id);assert.equal((await quota(u)).audios.disponiveis,198);
+  await q(admin,'select security_internal.conceder_cortesia($1)',[d]);
+  assert.equal(await count(admin,"select count(*) n from public.historico_assinaturas where user_id=$1 and tipo_evento='cortesia_concedida'",[d]),1);
+  await assert.rejects(quote(x,d),/não gera cobranças/);await assert.rejects(quote(x,d,'personalizavel'),/não gera cobranças/);
+  await assert.rejects(pay(x,propostaAnterior),/não aceita pagamentos/);await assert.rejects(schedule(u,cortesia.id,'gratuito'),/exclusivamente pelo administrador/);
+  // A vigência e o saldo do próximo ciclo são visíveis mesmo quando o job está atrasado.
+  await timeTravel(d,'-2 days');
+  assert.equal((await quota(u)).acesso_operacional,true);assert.equal((await quota(u)).audios.disponiveis,200);
+  const renovacoes=await Promise.all([queryAudio(x,d,randomUUID()),queryAudio(y,d,randomUUID())]);
+  assert.equal(renovacoes.filter(r=>r.resultado.nova_reserva).length,2);
+  const novo=await current(admin,d);
+  assert.notEqual(novo.id,preCortesia.id);assert.equal(novo.audios_reservados,2);assert.equal(novo.audios_consumidos,0);
+  assert.equal(await count(admin,"select count(*) n from public.historico_assinaturas where user_id=$1 and tipo_evento='cortesia_renovada'",[d]),1);
+  await sync(u);assert.equal((await current(admin,d)).id,novo.id);
+  await finishAudio(x,d,audioPendente,'interpretado');
+  assert.equal((await current(admin,d)).audios_consumidos,0);
+  assert.equal(await count(admin,"select count(*) n from public.solicitacoes_assinatura where user_id=$1 and confirmada_em is not null",[d]),0);
+  // Renovação após muitos meses: apenas um período atual, sem saldo acumulado.
+  await timeTravel(d,'-95 days');await sync(u);
+  assert.equal((await quota(u)).audios.disponiveis,200);assert.equal((await contrato(d)).status,'ativa');
+  // Prazo finito acaba imediatamente, mesmo no meio do ciclo, sem 72 horas de tolerância.
+  await q(admin,"select security_internal.conceder_cortesia($1,clock_timestamp()+interval '1 day')",[d]);
+  await q(admin,"update public.assinaturas set fim_cortesia=clock_timestamp()-interval '1 hour' where user_id=$1 and encerrada_em is null",[d]);
+  assert.equal((await quota(u)).acesso_operacional,false);
+  await one(x,'select public.processar_vencimentos(100) n');
+  assert.equal((await contrato(d)).codigo,'gratuito');
+  assert.equal(await count(admin,"select count(*) n from public.historico_assinaturas where user_id=$1 and tipo_evento='cortesia_expirada'",[d]),1);
+  await q(admin,"select security_internal.atribuir_plano_administrativo($1,'premium','Nova cortesia')",[d]);
+  await q(admin,'select security_internal.conceder_cortesia($1)',[d]);
+  await q(admin,"select security_internal.revogar_cortesia($1,'Teste de revogação')",[d]);
+  assert.equal((await contrato(d)).codigo,'gratuito');
+  assert.equal(await count(admin,"select count(*) n from public.historico_assinaturas where user_id=$1 and tipo_evento='cortesia_revogada'",[d]),1);
+  console.log('OK: cortesia permanente e temporária, privilégios, preservação do consumo, renovação concorrente, expiração e revogação sem cobranças');
   console.log('Todos os testes de ciclo comercial passaram.');
 } finally {
   await Promise.allSettled(clients.map(c=>c.end()));

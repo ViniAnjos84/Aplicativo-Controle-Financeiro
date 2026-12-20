@@ -56,7 +56,8 @@ function mensagemLimiteAssinatura(estado,recurso){
  if(recurso==='audios'||recurso==='movimentacoes'){
   const quantidade=r?.limite===1?(recurso==='audios'?'1 áudio':'1 movimentação'):r?.limite+' '+nome;
   const inicio=r?.limite==null?'Você atingiu o limite de '+nome+' do seu plano.':'Você atingiu o limite de '+quantidade+' do seu plano.';
-  const proximo=c?.status==='tolerancia'?' Aguarde a confirmação do pagamento ou consulte os planos.'
+  const proximo=c?.cortesia?(c.fim_cortesia&&new Date(c.fim_cortesia)<=new Date(estado.franquias.fim_ciclo)?' A cortesia termina em '+dataHoraAssinatura(c.fim_cortesia)+'.':' Aguarde a renovação mensal dos limites, sem cobrança.')
+   :c?.status==='tolerancia'?' Aguarde a confirmação do pagamento ou consulte os planos.'
    :c?.tipo_ciclo==='calendario'?' Seus limites são renovados no dia 1 de cada mês. Você também pode consultar os outros planos.'
    :c?.cancelamento_agendado_em||c?.plano_agendado_id?' Aguarde a mudança de plano ou consulte os outros planos.'
    :' Aguarde a próxima renovação da assinatura ou consulte os outros planos.';
@@ -110,7 +111,7 @@ async function consultarEstadoAssinatura(){
   const [franquias,adequacao,contrato,catalogo]=await Promise.all([
    respostaAssinatura(cliente.rpc('consultar_franquias')),
    respostaAssinatura(cliente.rpc('consultar_adequacao')),
-   respostaAssinatura(cliente.from('assinaturas').select('id,plano_id,status,tipo_ciclo,valor_contratado_centavos,limite_audios,limite_movimentacoes,limite_formas_adicionais,limite_fontes,limite_categorias,duracao_max_audio_segundos,acesso_relatorios,tipo_suporte,cancelamento_agendado_em,plano_agendado_id,fim_tolerancia').eq('id',id).is('encerrada_em',null).single()),
+   respostaAssinatura(cliente.from('assinaturas').select('id,plano_id,status,tipo_ciclo,valor_contratado_centavos,limite_audios,limite_movimentacoes,limite_formas_adicionais,limite_fontes,limite_categorias,duracao_max_audio_segundos,acesso_relatorios,tipo_suporte,cancelamento_agendado_em,plano_agendado_id,fim_tolerancia,cortesia,fim_cortesia').eq('id',id).is('encerrada_em',null).single()),
    respostaAssinatura(cliente.from('planos').select('id,codigo,nome,versao,vigente,valor_centavos,limite_audios,limite_movimentacoes,limite_formas_adicionais,limite_fontes,limite_categorias,duracao_max_audio_segundos,acesso_relatorios,tipo_suporte'))
   ]);
   const plano=catalogo?.find(p=>p.id===contrato?.plano_id);
@@ -175,7 +176,7 @@ function agendarConsultaAssinatura(){
  clearTimeout(assinaturaTimer);
  if(!acessoAssinatura())return;
  const f=assinaturaEstado.franquias,c=assinaturaEstado.contrato;
- const fim=new Date(c.status==='tolerancia'?c.fim_tolerancia:f.fim_ciclo).getTime();
+ const fim=Math.min(new Date(c.status==='tolerancia'?c.fim_tolerancia:f.fim_ciclo).getTime(),c.cortesia&&c.fim_cortesia?new Date(c.fim_cortesia).getTime():Infinity);
  const atraso=Math.max(1000,Math.min(60000,fim-Date.now()+100));
  assinaturaTimer=setTimeout(()=>{if(!dashboard.hidden&&!document.hidden)void atualizarEstadoAssinatura();},atraso);
 }
@@ -222,12 +223,12 @@ function renderizarUsoAssinatura(){
   item.append(assinaturaElemento('small','',restantes+(chave==='audios'&&r.reservados?' · '+r.reservados+' em processamento':'')));
   host.append(item);
  }
- assinaturaEl('plano-uso-periodo').textContent=c.status==='tolerancia'?'Limites do período anterior · aguardando pagamento.':'Período atual: desde '+dataAssinatura(f.inicio_ciclo)+' · termina em '+dataHoraAssinatura(f.fim_ciclo)+'.';
+ assinaturaEl('plano-uso-periodo').textContent=c.status==='tolerancia'?'Limites do período anterior · aguardando pagamento.':'Período atual: desde '+dataAssinatura(f.inicio_ciclo)+' · termina em '+dataHoraAssinatura(c.cortesia&&c.fim_cortesia&&new Date(c.fim_cortesia)<new Date(f.fim_ciclo)?c.fim_cortesia:f.fim_ciclo)+'.';
  assinaturaEl('plano-uso-nota').textContent='Áudios e registros que sobrarem não passam para o próximo mês. Uma movimentação apagada continua contando no limite do mês.\nExcluir uma categoria, forma adicional ou fonte de pagamento ativa libera uma vaga. Cada áudio pode durar até '+f.duracao_max_audio_segundos+' segundos.';
 }
 function podeDowngradeAssinatura(codigo,destino){return (codigo==='premium'&&destino==='plus')||(codigo==='personalizavel'&&['plus','premium'].includes(destino))}
 async function agendarAssinatura(destino){
- if(assinaturaOcupada||!acessoAssinatura())return;
+ if(assinaturaOcupada||!acessoAssinatura()||assinaturaAtual()?.cortesia)return;
  const {contrato,franquias,catalogo}=assinaturaEstado,versao=assinaturaVersao,geracao=geracaoMfa;
  const nome=catalogo.find(p=>p.codigo===destino&&p.vigente)?.nome||destino;
  const dialogo=destino===null
@@ -240,7 +241,7 @@ async function agendarAssinatura(destino){
   if(await abrirDialogoApp(dialogo)!==true)return;
   const atual=assinaturaAtual();
   if(versao!==assinaturaVersao||!acessoAssinatura()||dashboard.hidden||atual?.id!==contrato.id||
-   atual.status!==contrato.status||atual.plano_agendado_id!==contrato.plano_agendado_id||
+   atual.cortesia||atual.status!==contrato.status||atual.plano_agendado_id!==contrato.plano_agendado_id||
    atual.cancelamento_agendado_em!==contrato.cancelamento_agendado_em||assinaturaEstado.franquias.fim_ciclo!==franquias.fim_ciclo)return;
   assinaturaEl('plano-feedback').textContent='';
   await respostaAssinatura(cliente.rpc('agendar_alteracao_assinatura',{p_assinatura:contrato.id,p_destino:destino}));
@@ -274,7 +275,7 @@ function renderizarCatalogoAssinatura(){
   const atual=plano.codigo===codigo,cond=atual?{...c,valor_centavos:c.valor_contratado_centavos}:p,custom=codigo==='personalizavel'&&!atual;
   const card=assinaturaElemento('article','plano-card');card.dataset.atual=String(atual);
   const head=assinaturaElemento('div','plano-card-head');head.append(assinaturaElemento('h2','',atual?plano.nome:p.nome));
-  const preco=custom?'A combinar':cond.valor_centavos===null?'Preço em definição':cond.valor_centavos===0?'Grátis':dinheiroAssinatura(cond.valor_centavos)+'/mês';
+  const preco=atual&&c.cortesia?'Cortesia — sem cobrança':custom?'A combinar':cond.valor_centavos===null?'Preço em definição':cond.valor_centavos===0?'Grátis':dinheiroAssinatura(cond.valor_centavos)+'/mês';
   card.append(head,assinaturaElemento('div','plano-preco',preco),assinaturaElemento('div','plano-limite',custom?'Limites sob medida':descreverLimitePlano(cond.limite_audios,'áudios','áudio',true)));
   const lista=assinaturaElemento('ul','');
   const itens=custom?['Limites e benefícios negociados','Cobrança mensal personalizada','Atendimento pelo suporte']: [
@@ -289,6 +290,7 @@ function renderizarCatalogoAssinatura(){
   card.append(lista);
   let rotulo='Contratação em breve',acao=null;
   if(atual)rotulo='Plano atual';
+  else if(c.cortesia)rotulo='Consulte o suporte';
   else if(codigo==='personalizavel')rotulo='Consulte o suporte';
   else if(codigo==='gratuito'&&c.tipo_ciclo==='assinatura'&&c.status==='ativa'){rotulo=c.cancelamento_agendado_em?'Cancelamento agendado':'Mudar para Gratuito';if(!c.cancelamento_agendado_em)acao=()=>agendarAssinatura(codigo)}
   else if(podeDowngradeAssinatura(plano.codigo,codigo)&&c.status==='ativa'&&p.valor_centavos!==null){
@@ -299,6 +301,11 @@ function renderizarCatalogoAssinatura(){
 }
 // Apenas um estado de renovação é exibido. Cancelamento tem prioridade sobre a mudança agendada.
 function estadoRenovacaoAssinatura({contrato:c,franquias:f,catalogo}){
+ if(c.cortesia){
+  const prazo=c.fim_cortesia?'Cortesia até '+dataHoraAssinatura(c.fim_cortesia)+'.':'Cortesia sem prazo de expiração.';
+  const renovacao=c.fim_cortesia&&new Date(c.fim_cortesia)<=new Date(f.fim_ciclo)?'':' Seus limites são renovados em '+dataHoraAssinatura(f.fim_ciclo)+'.';
+  return {aviso:false,texto:prazo+renovacao+' Sem cobrança.'};
+ }
  if(c.cancelamento_agendado_em)return {aviso:true,texto:'A assinatura não será renovada. Retorno ao Gratuito em '+dataHoraAssinatura(c.cancelamento_agendado_em)+'.'};
  if(c.status==='tolerancia')return {aviso:true,texto:'Pagamento pendente. Seu plano e seus limites atuais ficam disponíveis até '+dataHoraAssinatura(c.fim_tolerancia)+'.'};
  if(c.plano_agendado_id)return {aviso:true,texto:'Mudança para '+(catalogo.find(p=>p.id===c.plano_agendado_id)?.nome||'o plano agendado')+' em '+dataHoraAssinatura(f.fim_ciclo)+', após a confirmação do pagamento.'};
@@ -306,7 +313,7 @@ function estadoRenovacaoAssinatura({contrato:c,franquias:f,catalogo}){
 }
 function renderizarAssinatura(){
  const {contrato:c,plano,franquias:f}=assinaturaEstado;
- assinaturaEl('plano-atual-nome').textContent=plano.nome;
+ assinaturaEl('plano-atual-nome').textContent=plano.nome+(c.cortesia?' — Cortesia':'');
  assinaturaEl('plano-atual-tag').textContent=c.status==='tolerancia'?'Em tolerância':'Ativo';
  for(const el of document.querySelectorAll('.plano-topo')){el.textContent='✦ '+plano.nome;el.setAttribute('aria-label','Plano atual: '+plano.nome)}
  const estado=estadoRenovacaoAssinatura(assinaturaEstado);
@@ -314,7 +321,7 @@ function renderizarAssinatura(){
  ciclo.textContent=estado.aviso?'':estado.texto;ciclo.hidden=estado.aviso;
  aviso.textContent=estado.aviso?estado.texto:'';aviso.hidden=!estado.aviso;
  renderizarUsoAssinatura();renderizarCatalogoAssinatura();
- const gestao=assinaturaEl('plano-gestao'),acoes=assinaturaEl('plano-gestao-acoes');acoes.replaceChildren();gestao.hidden=c.tipo_ciclo!=='assinatura';
+ const gestao=assinaturaEl('plano-gestao'),acoes=assinaturaEl('plano-gestao-acoes');acoes.replaceChildren();gestao.hidden=c.tipo_ciclo!=='assinatura'||c.cortesia===true;
  if(!gestao.hidden){
   assinaturaEl('plano-gestao-texto').textContent=c.status==='tolerancia'?'Aguardando pagamento para renovar a assinatura.':c.cancelamento_agendado_em||c.plano_agendado_id?'Você pode desfazer a alteração antes do fim do período atual.':'Se cancelar a renovação, você poderá usar seu plano até o fim do período já contratado.';
   if(c.status==='ativa'&&(c.cancelamento_agendado_em||c.plano_agendado_id))acoes.append(assinaturaBotao('Revogar alteração','assinatura-primario',()=>agendarAssinatura(null)));

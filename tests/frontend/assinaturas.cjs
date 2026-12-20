@@ -16,9 +16,9 @@ const fixture=function(scenario){
   mk('premium','Premium',{valor_centavos:2000,limite_audios:200,limite_movimentacoes:null,limite_formas_adicionais:null,limite_fontes:null,limite_categorias:null,acesso_relatorios:true,tipo_suporte:'whatsapp'}),
   mk('personalizavel','Personalizável',{valor_centavos:null,limite_audios:null,limite_movimentacoes:null,limite_formas_adicionais:null,limite_fontes:null,limite_categorias:null,acesso_relatorios:null,tipo_suporte:null})
  ];
- const selected=scenario==='premium'||scenario==='tolerancia'?catalog[2]:catalog[0];
+ const selected=['premium','tolerancia','cortesia','cortesia-temporaria'].includes(scenario)?catalog[2]:catalog[0];
  const contrato={...selected,id,plano_id:selected.id,status:scenario==='tolerancia'?'tolerancia':'ativa',tipo_ciclo:selected.codigo==='gratuito'?'calendario':'assinatura',
-  valor_contratado_centavos:selected.valor_centavos,plano_agendado_id:null,cancelamento_agendado_em:null,fim_tolerancia:new Date(Date.now()+86400000).toISOString()};
+  valor_contratado_centavos:scenario.startsWith('cortesia')?0:selected.valor_centavos,cortesia:scenario.startsWith('cortesia'),fim_cortesia:scenario==='cortesia-temporaria'?new Date(Date.now()+3600000).toISOString():null,plano_agendado_id:null,cancelamento_agendado_em:null,fim_tolerancia:new Date(Date.now()+86400000).toISOString()};
  const cats=[{id:'cat-1',nome:'Mercado',ativo:true},{id:'cat-2',nome:'Saúde',ativo:true},{id:'cat-3',nome:'antiga categoria',ativo:false}];
  if(scenario==='pendente')for(let i=0;i<10;i++)cats.push({id:'cat-'+(i+4),nome:'Categoria '+(i+1),ativo:true});
  if(scenario==='limite')for(let i=0;i<8;i++)cats.push({id:'cat-'+(i+4),nome:'Categoria '+(i+1),ativo:true});
@@ -270,6 +270,19 @@ async function run(){
   assert.match(await t.locator('#plano-uso-periodo').textContent(),/aguardando pagamento/);
   assert.equal(await t.locator('#plano-atual-ciclo').isHidden(),true);
   console.log('OK: assinatura paga, mudança agendada, revogação, cancelamento e tolerância');
+  const co=await abrir('cortesia','#planos');await visible(co,'#planos-page');
+  assert.equal(await co.locator('#plano-atual-nome').textContent(),'Premium — Cortesia');
+  assert.match(await co.locator('#plano-atual-ciclo').textContent(),/Cortesia sem prazo de expiração/);
+  assert.match(await co.locator('#plano-atual-ciclo').textContent(),/Sem cobrança/);
+  assert.equal(await co.locator('#plano-gestao').isHidden(),true);
+  assert.equal(await co.getByRole('button',{name:'Cancelar renovação'}).count(),0);
+  assert.equal(await co.getByRole('button',{name:'Agendar mudança'}).count(),0);
+  assert.equal(await co.getByRole('button',{name:'Mudar para Gratuito'}).count(),0);
+  assert.match(await co.locator('.plano-card[data-atual="true"] .plano-preco').textContent(),/Cortesia/);
+  const cot=await abrir('cortesia-temporaria','#planos');await visible(cot,'#planos-page');
+  assert.match(await cot.locator('#plano-atual-ciclo').textContent(),/Cortesia até/);
+  assert.equal(await cot.locator('#plano-gestao').isHidden(),true);
+  console.log('OK: cortesia permanente e temporária, sem ações comerciais');
   const antes=await pr.evaluate(()=>__fixture.calls.filter(c=>c==='rpc:agendar_alteracao_assinatura').length);
   await pr.getByRole('button',{name:'Revogar alteração'}).click();await visible(pr,'#app-dialog');
   await pr.evaluate(()=>limparDadosMfa());await hidden(pr,'#app-dialog');
